@@ -248,7 +248,7 @@ Deno.serve(async req => {
       if (!readActions.includes(action) && !writeActions.includes(action)) return fail("Không tìm thấy chức năng sản xuất", 404, origin);
       if (writeActions.includes(action)) requireRole(user, ["admin", "editor"]);
       const body = await req.json().catch(() => ({}));
-      const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+      const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (!token) return fail("Thiếu phiên đăng nhập nhân sự", 401, origin);
       let upstream: Response;
       try {
