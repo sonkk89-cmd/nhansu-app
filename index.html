@@ -80,7 +80,7 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
 <script>
 let D={E:[],R:[],L:[],M:[],me:{name:"",role:""}};
-const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Lịch âm dương','Chấm công'];
+const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Lịch âm dương','Chấm công','SẢN XUẤT'];
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
 const CODE={P:'Nghỉ Phép Năm (P)',"P/2":'1/2 phép (P/2)',RCC:'Nghỉ không lương có chuyên cần (RCC)',SO:'Shift Off (SO)',TN:'Nghỉ bị tai nạn (TN)',VS:'Nghỉ vợ sinh (VS)',R:'Nghỉ không lương (R)',TD:'Nghỉ tự do (TD)',O:'Nghỉ Ốm (O)',NC:'Nghỉ cưới (NC)',T:'Nghỉ tang (T)',"ĐM":'Đi muộn (ĐM)',Stop:'Nghỉ việc (Stop)'};
 const TYPES=['Chính thức','Thời vụ','Sinh viên'];
@@ -134,7 +134,7 @@ function tbl(h,rows,more){return `<div class="tw"><table><tr>${h.map(x=>`<th>${x
 function shiftKpi(a){const c=cnt(a,e=>e[3]),gs=r=>{const g=cnt(r,e=>{const n=nz(e[9]);return n==='nam'?'Nam':n==='nu'?'Nữ':'Khác'});return `Nam ${g.Nam||0} · Nữ ${g['Nữ']||0}${g['Khác']?' · Chưa rõ '+g['Khác']:''}`},s=k=>gs(a.filter(e=>e[3]===k));return kpi([['Tổng nhân lực',a.length,gs(a)],['Ca A',c.A||0,s('A')],['Ca C',c.C||0,s('C')],['Hành chính (HC)',c.HC||0,s('HC')]])}
 const eRow=e=>[esc(e[0]),esc(e[1]),esc(e[3]),esc(e[10]||'Chưa phân ca'),esc(e[4]),esc(e[5]),esc(e[6]),esc(e[7]),esc(e[8]),fd(e[2])];
 const eH=['Mã NV','Họ tên','Ca','Ca làm việc','Loại','Vendor','Line','Chức vụ','Quản lý','Ngày vào'];
-function setTab(i){if(i===11&&D.me.role==='viewer')return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if((i===1||i===11)&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
+function setTab(i){if(i===12){window.location.href=window.HR_CONFIG.basePath+'production.html';return}if(i===11&&D.me.role==='viewer')return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if((i===1||i===11)&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
