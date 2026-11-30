@@ -236,6 +236,41 @@ Deno.serve(async req => {
       return reply({ ok: true, token: data.session.access_token, user: profile }, 200, origin);
     }
     const user = await currentUser(req);
+
+    // Production module: dùng chung Supabase Auth + hr_users role; dữ liệu vẫn ở Google Sheets.
+    if (method === "POST" && route === "/api/production/verify") {
+      return reply({ ok: true, me: { username: user.username, name: user.name, role: user.role } }, 200, origin);
+    }
+    if (method === "POST" && route.startsWith("/api/production/")) {
+      const action = decodeURIComponent(route.slice("/api/production/".length));
+      const readActions = ["getInit", "getOutput", "getNhanLuc", "getTargets", "getHandover"];
+      const writeActions = ["saveOutput", "saveTargets", "saveNhanLuc", "removeNhanLuc", "saveHandover"];
+      if (!readActions.includes(action) && !writeActions.includes(action)) return fail("Không tìm thấy chức năng sản xuất", 404, origin);
+      if (writeActions.includes(action)) requireRole(user, ["admin", "editor"]);
+      const body = await req.json().catch(() => ({}));
+      const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!token) return fail("Thiếu phiên đăng nhập nhân sự", 401, origin);
+      let upstream: Response;
+      try {
+        upstream = await fetch("https://script.google.com/macros/s/AKfycbzMerpQwPuoqOAFjDbFjafqOhS9Z_rkgHfTo8I8jIkasslv3WYZ6ZoLqwRN4-iDiG6dRg/exec", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, args: Array.isArray(body.args) ? body.args : [], token }),
+          signal: AbortSignal.timeout(35000)
+        });
+      } catch {
+        throw Object.assign(new Error("Không kết nối được máy chủ Google Apps Script"), { status: 502 });
+      }
+      const raw = await upstream.text();
+      let result: any;
+      try { result = JSON.parse(raw); }
+      catch { throw Object.assign(new Error("Google Apps Script chưa trả JSON hợp lệ. Hãy kiểm tra đã cập nhật và triển khai Code.gs phiên bản mới."), { status: 502 }); }
+      if (!upstream.ok || result?.ok !== true) {
+        const status = Number(result?.status) || (upstream.ok ? 400 : 502);
+        return fail(String(result?.error || "Thao tác sản xuất thất bại"), status, origin);
+      }
+      return reply(result, 200, origin);
+    }
     if (method === "POST" && route === "/api/account/change-password") {
       const body = await req.json().catch(() => ({}));
       const currentPassword = String(body.currentPassword ?? "");
@@ -265,7 +300,7 @@ Deno.serve(async req => {
     }
     if (route === "/api/erp/identity-cards" && method === "GET") {
       requireRole(user, ["admin", "editor"]);
-      const { data, error } = await admin.schema("private").from("employee_identity_cards")
+      const { data, error } = await admin.from("employee_identity_cards")
         .select("employee_code,identity_card,erp_updated_at,synced_at")
         .order("employee_code", { ascending: true });
       if (error) throw error;
@@ -273,7 +308,7 @@ Deno.serve(async req => {
     }
     if (route === "/api/erp/identity-cards/sync" && method === "POST") {
       requireRole(user, ["admin"]);
-      const authorization = (Deno.env.get("ERP_API_AUTHORIZATION") || "").trim();
+      const authorization = (Deno.env.get("ERP_API_AUTHORIZATION") || Deno.env.get("ERP_API_Authorization") || "").trim();
       if (!authorization) return fail("Chưa cấu hình ERP_API_AUTHORIZATION trên Edge Function hr-api", 503, origin);
       const authHeader = /^Bearer\s/i.test(authorization) ? authorization : `Bearer ${authorization}`;
       const pageSize = 100;
@@ -341,7 +376,7 @@ Deno.serve(async req => {
       for (const row of mapped) unique.set(row.employee_code, row);
       const records = [...unique.values()];
       if (records.length) {
-        const { error } = await admin.schema("private").from("employee_identity_cards")
+        const { error } = await admin.from("employee_identity_cards")
           .upsert(records, { onConflict: "employee_code" });
         if (error) throw error;
       }
