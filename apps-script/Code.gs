@@ -15,6 +15,7 @@ function doGet() {
 const HR_API_VERIFY_URL = 'https://rhcnogepfjvcikhvfubx.supabase.co/functions/v1/hr-api/api/production/verify';
 const PROD_READ_ACTIONS = ['getInit','getOutput','getNhanLuc','getTargets','getHandover'];
 const PROD_WRITE_ACTIONS = ['saveOutput','saveTargets','saveNhanLuc','removeNhanLuc','saveHandover'];
+let PROD_ACTOR = '';
 function jsonOutput_(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);}
 function doPost(e){
  try{
@@ -25,6 +26,7 @@ function doPost(e){
   let auth={};try{auth=JSON.parse(authResponse.getContentText()||'{}')}catch(_){}
   if(authResponse.getResponseCode()!==200||!auth.ok||!auth.me)return jsonOutput_({ok:false,status:authResponse.getResponseCode()||401,error:auth.error||'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'});
   if(PROD_WRITE_ACTIONS.indexOf(action)>=0&&['admin','editor'].indexOf(auth.me.role)<0)return jsonOutput_({ok:false,status:403,error:'Tài khoản chỉ có quyền xem, không được sửa dữ liệu sản xuất.'});
+  PROD_ACTOR = String(auth.me.name || auth.me.username || '');
   const handlers={
    getInit:()=>getInit(),getOutput:()=>getOutput.apply(null,args),saveOutput:()=>saveOutput.apply(null,args),
    getNhanLuc:()=>getNhanLuc.apply(null,args),saveNhanLuc:()=>saveNhanLuc.apply(null,args),removeNhanLuc:()=>removeNhanLuc.apply(null,args),
@@ -151,7 +153,7 @@ function saveNhanLuc(date, shift, items) {
     shift = ca_(shift);
     const n = sh.getLastRow(), rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 3).getValues(), idx = {};
     rows.forEach((r, i) => { if (dateKey_(r[0], tz) === date && ca_(r[1]) === shift) idx[String(r[2]).trim()] = i + 2; });
-    let by = ''; try { by = Session.getActiveUser().getEmail(); } catch (e) {}
+    let by = PROD_ACTOR; if (!by) try { by = Session.getActiveUser().getEmail(); } catch (e) {}
     const ts = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
     const nb = x => (x === '' || x == null) ? '' : (Number(x) || 0), z = x => x === '' ? 0 : x;
     const seen = {};
@@ -253,7 +255,7 @@ function saveOutput(date, shift, items) {
       if (isTotal_(r)) totalRow = i + 2;
       else if (String(r[2]).trim()) idx[String(r[2]).trim() + '|' + String(r[4]).trim()] = i;
     });
-    let by = ''; try { by = Session.getActiveUser().getEmail(); } catch (e) {}
+    let by = PROD_ACTOR; if (!by) try { by = Session.getActiveUser().getEmail(); } catch (e) {}
     const ts = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
     if (!sh.getRange(1, 10).getValue()) sh.getRange(1, 10, 1, 2).setValues([['Người nhập', 'Cập nhật']]);
     items.forEach(it => {
@@ -479,7 +481,7 @@ function saveHandover(p) {
     const s = hand_(), sh = s.h, shift = ca_(p.shift), date = dateKey_(p.date, s.tz);
     if (!date) throw new Error('Ngày không hợp lệ');
     const rear = Math.max(0, Number(p.rear) || 0), debt = Math.max(0, Number(p.debt) || 0), need = rear + debt;
-    let by = ''; try { by = Session.getActiveUser().getEmail(); } catch (e) {}
+    let by = PROD_ACTOR; if (!by) try { by = Session.getActiveUser().getEmail(); } catch (e) {}
     const ts = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
     const n = sh.getLastRow(), rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, HC_N).getValues(), idx = {};
     rows.forEach((r, i) => {
