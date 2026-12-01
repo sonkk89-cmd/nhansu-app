@@ -80,7 +80,7 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
 <script>
 let D={E:[],R:[],L:[],M:[],me:{name:"",role:""}};
-const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Lịch âm dương','Chấm công'];
+const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Unplan và loss VL','Chấm công'];
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
 const CODE={P:'Nghỉ Phép Năm (P)',"P/2":'1/2 phép (P/2)',RCC:'Nghỉ không lương có chuyên cần (RCC)',SO:'Shift Off (SO)',TN:'Nghỉ bị tai nạn (TN)',VS:'Nghỉ vợ sinh (VS)',R:'Nghỉ không lương (R)',TD:'Nghỉ tự do (TD)',O:'Nghỉ Ốm (O)',NC:'Nghỉ cưới (NC)',T:'Nghỉ tang (T)',"ĐM":'Đi muộn (ĐM)',Stop:'Nghỉ việc (Stop)'};
 const TYPES=['Chính thức','Thời vụ','Sinh viên'];
@@ -405,7 +405,8 @@ function vCalendar(){
   const daysHtml=days.map(date=>{const same=date.slice(0,7)===st.calMonth,ev=calEvents(date),lu=solarToLunarCal(date);return '<button class="cal-day '+(!same?'other ':'')+(date===TD?'today ':'')+(date===sel?'selected':'')+'" onclick="calSelect(\''+date+'\')"><span class="solar">'+Number(date.slice(8,10))+'</span><span class="lunar">'+lu.day+'/'+lu.month+(lu.leap?' nhuận':'')+'</span>'+(ev.length?'<span class="event-dot">'+esc(ev[0])+'</span>':'')+'</button>'}).join('');
   main='<section class="cal-card"><div class="cal-head"><button onclick="calChangeMonth(-1)">‹ Tháng trước</button><b>Tháng '+m+' năm '+y+'</b><button onclick="calChangeMonth(1)">Tháng sau ›</button></div><div class="cal-grid">'+['T2','T3','T4','T5','T6','T7','CN'].map(x=>'<div class="cal-weekday">'+x+'</div>').join('')+daysHtml+'</div><div class="note" style="padding:0 12px 12px">Ngày dương hiển thị lớn, ngày âm hiển thị bên dưới. Chọn ngày để xem thông tin.</div></section>';
  }
- return header+'<div class="calendar-shell">'+main+sidePanel+'</div>';
+ const unplanButton='<div class="card" style="margin-bottom:12px"><a class="b" href="https://next.il-sungtech.com/login?redirect-to=%2Fdesk%2Fstock%2Fmaterial-request-board" target="_blank" rel="noopener noreferrer">Unplan và Loss vật liệu</a></div>';
+  return unplanButton+header+'<div class="calendar-shell">'+main+sidePanel+'</div>';
 }
 async function loadCheckin(date=st.ckDate||TD){
  if(!date)return;
