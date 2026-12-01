@@ -963,8 +963,22 @@ async function exportXlsx(){const wb=XLSX.utils.book_new(),A=(h,r)=>XLSX.utils.a
  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
  XLSX.writeFile(wb,'bao_cao_nhan_su.xlsx')}
 const ROLEL={admin:'Quản trị (toàn quyền)',editor:'Nhập liệu',production_editor:'Nhập Sản xuất',viewer:'Chỉ xem'},ACTL={employee_edit:'Sửa thông tin nhân viên',employee_delete:'Xóa nhân viên',employee_delete_all:'Xóa toàn bộ nhân viên',add_employee:'Thêm nhân viên',resign:'Nghỉ việc',restore:'Khôi phục',leave:'Ghi nghỉ',delete_leave:'Xóa nghỉ',user_save:'Lưu tài khoản',user_delete:'Xóa tài khoản',import:'Nhập từ Excel',system_reset:'Xây lại dữ liệu nhân sự',maternity_leave:'Ghi nhận nghỉ sinh'};
+function setPermBox(u,k,v){
+ const [mod,level]=k.split('_');
+ if(level==='full'&&v)['view','input','full'].forEach(x=>{const e=$('perm_'+u+'_'+mod+'_'+x);if(e)e.checked=true});
+ if(level!=='full'&&!v){const e=$('perm_'+u+'_'+mod+'_full');if(e)e.checked=false}
+ const e=$('perm_'+u+'_'+mod+'_'+level);if(e)e.checked=v;
+}
+async function savePermissions(u){
+ const p={};for(const mod of ['hr','sx'])for(const level of ['view','input','full'])p[mod+'_'+level]=!!$('perm_'+u+'_'+mod+'_'+level)?.checked;
+ const r=await HRCloud.api('/api/users/permissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,permissions:p})}),j=await r.json().catch(()=>({}));
+ st.msg=r.ok?'Đã lưu phân quyền '+u:'!'+(j.error||'Lỗi');await loadAdmin();
+}
 async function loadAdmin(){try{const [u,a,c,im,db]=await Promise.all([HRCloud.api('/api/users'),HRCloud.api('/api/audit'),HRCloud.api('/api/checks'),HRCloud.api('/api/imports'),HRCloud.api('/api/database-usage')]);if(u.ok)st.users=await u.json();if(a.ok)st.audit=await a.json();if(c.ok)st.checks=await c.json();if(im.ok)st.imps=await im.json();if(db.ok){st.dbUsage=await db.json();st.dbUsageError=''}else{const j=await db.json().catch(()=>({}));st.dbUsageError=j.error||'Không đọc được dung lượng database'}render()}catch(e){st.dbUsageError=String(e?.message||e);render()}}
 async function saveUser(){const b={username:$('aU').value.trim(),name:$('aN').value.trim(),role:$('aR').value,password:$('aP').value};
+ const existing=(st.users||[]).find(u=>u.username===b.username);
+ if(existing&&existing.role===b.role)b.permissions=Object.fromEntries(['hr_view','hr_input','hr_full','sx_view','sx_input','sx_full'].map(k=>[k,!!existing[k]]));
+ else b.permissions=b.role==='admin'?{hr_view:true,hr_input:true,hr_full:true,sx_view:true,sx_input:true,sx_full:true}:b.role==='editor'?{hr_view:true,hr_input:true,hr_full:false,sx_view:true,sx_input:true,sx_full:false}:b.role==='production_editor'?{hr_view:true,hr_input:false,hr_full:false,sx_view:true,sx_input:true,sx_full:false}:{hr_view:true,hr_input:false,hr_full:false,sx_view:true,sx_input:false,sx_full:false};
  const r=await HRCloud.api('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();
  st.msg=r.ok?'Đã lưu tài khoản '+b.username:'!'+(j.error||'Lỗi');await loadAdmin()}
 async function delUser(u){if(!confirm('Xóa tài khoản '+u+'?'))return;const r=await HRCloud.api('/api/users/'+encodeURIComponent(u),{method:'DELETE'}),j=await r.json();
@@ -996,7 +1010,7 @@ function vAdmin(){const us=st.users||[],au=(st.audit||[]).slice(0,200);
  return databaseUsageCard()+`<div class="card"><h3>Tạo mới / sửa tài khoản</h3><div class="f"><div><label>Tên đăng nhập</label><input id="aU" autocomplete="off"></div><div><label>Tên hiển thị</label><input id="aN"></div><div><label>Vai trò</label><select id="aR">${Object.entries(ROLEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div><div><label>Mật khẩu (từ 8 ký tự; để trống nếu chỉ sửa tên/vai trò)</label><input id="aP" type="password" autocomplete="new-password"></div></div>
  <div class="tb" style="margin-top:10px"><button class="b" onclick="saveUser()">Lưu tài khoản</button><span class="msg ${st.msg.startsWith('!')?'e':''}">${esc(st.msg.replace('!',''))}</span></div>
  <p class="note">Gõ tên đăng nhập đã có rồi lưu để đổi mật khẩu hoặc vai trò. Người bị đổi quyền hoặc đổi mật khẩu sẽ phải đăng nhập lại. Luôn giữ ít nhất một tài khoản admin.</p></div>`+
- tbl(['Tên đăng nhập','Tên hiển thị','Vai trò',''],us.map(u=>[esc(u.username),esc(u.name),esc(ROLEL[u.role]||u.role),`<button class="b g" style="padding:4px 9px;font-size:12px" onclick="editUser('${esc(u.username)}')">Sửa</button> `+(u.username===D.me.username?'':`<button class="r" onclick="delUser('${esc(u.username)}')">Xóa</button>`)]))+
+ tbl(['Tài khoản','Tên hiển thị','HR viewer','HR nhập liệu','HR Full','SX viewer','SX nhập liệu','SX Full','Lưu quyền'],us.map(u=>[esc(u.username),esc(u.name),...['hr_view','hr_input','hr_full','sx_view','sx_input','sx_full'].map(k=>'<input type="checkbox" id="perm_'+esc(u.username)+'_'+k+'" '+(u[k]?'checked':'')+(u.role==='admin'?' disabled':'')+' onchange="setPermBox(\''+esc(u.username)+'\',\''+k+'\',this.checked)">'),'<button class="b" onclick="savePermissions(\''+esc(u.username)+'\')">Lưu</button>']))+
  `<div class="card" style="margin-top:16px;border-color:var(--er)"><h3>Xây lại dữ liệu nhân sự</h3><p class="note">Dùng khi cần xóa danh sách cũ và nhập lại từ đầu. Chỉ tài khoản quản trị được thao tác.</p><button class="r" onclick="openResetData()">Xây lại dữ liệu</button></div>`+
  `<h3 style="margin:16px 0 8px">Kiểm tra chất lượng dữ liệu</h3><div class="tb"><button class="b g" onclick="loadAdmin()">Kiểm tra lại</button><span class="note">${st.checks?`Trong hệ thống: ${st.checks.counts.active} đang làm · ${st.checks.counts.resigned} đã nghỉ việc · ${st.checks.counts.leaves} lượt nghỉ (lúc ${new Date(st.checks.at).toLocaleTimeString('vi-VN')})`:''}</span></div>`+
  tbl(['Kiểm tra','Số lượng','Ví dụ (tối đa 8)'],((st.checks||{}).items||[]).map(i=>[esc(i.label),i.count?`<b style="color:var(--wr)">${i.count}</b>`:'<span style="color:var(--ok)">✔ 0</span>',esc(i.sample.join(' · '))]))+
