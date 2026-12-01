@@ -739,6 +739,18 @@ function addLeave(){const v=$('lE').value.trim(),id=v.split(' - ')[0].trim(),e=e
   if(!e||!d)return msg('!Chọn nhân viên trong danh sách và nhập ngày');
   if(!Object.prototype.hasOwnProperty.call(CODE,code))return msg('!Loại nghỉ không hợp lệ. Vui lòng chọn lại mã nghỉ.');
   S.leaves.push([id,e[1],e[6],e[3],e[4],code,$('lR').value.trim(),d]);st.day=d;save('Đã ghi nhận nghỉ – đã lưu vào máy chủ')}
+function openPasswordChange(event){
+ if(event)event.preventDefault();
+ $('modal').innerHTML=`<div class="mo"><div><h3>Đổi mật khẩu</h3>
+ <div class="f">
+  <div><label>Mật khẩu hiện tại</label><input id="pwCurrent" type="password" autocomplete="current-password"></div>
+  <div><label>Mật khẩu mới (tối thiểu 8 ký tự)</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+  <div><label>Nhập lại mật khẩu mới</label><input id="pwConfirm" type="password" autocomplete="new-password"></div>
+ </div>
+ <div id="pwError" class="msg e"></div>
+ <div class="tb" style="margin-top:10px"><button class="b" id="pwSave" type="button" onclick="submitPasswordChange()">Đổi mật khẩu</button><button class="b g" type="button" onclick="closeM()">Hủy</button></div>
+ </div></div>`;
+}
 async function submitPasswordChange(){
  const currentPassword=$('pwCurrent')?.value||'',newPassword=$('pwNew')?.value||'',confirmPassword=$('pwConfirm')?.value||'';
  const error=$('pwError'),button=$('pwSave');
