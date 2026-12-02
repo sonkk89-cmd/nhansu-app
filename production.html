@@ -158,8 +158,16 @@ setInterval(()=>$('clk').textContent=new Date().toLocaleTimeString('vi-VN',{hour
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const addDay=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return fmt(new Date(y,m-1,d+n))};
 const vn=s=>s.split('-').reverse().join('/');
+function currentShift(){
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ const today=p.year+'-'+p.month+'-'+p.day, minutes=Number(p.hour)*60+Number(p.minute), isDay=minutes>=481&&minutes<1201;
+ return {date:minutes<481?addDay(today,-1):today,shift:isDay?'Ngày':'Đêm'};
+}
 function load(){
- google.script.run.withSuccessHandler(d=>{D=d;if(!R.date){R.date=d.now.date;R.shift=d.now.shift}renderRep();loadPerf()})
+ if(!R.date){const now=currentShift();R.date=now.date;R.shift=now.shift}
+ renderRep();
+ loadPerf(); // Bắt đầu các lượt đọc báo cáo song song với getInit()
+ google.script.run.withSuccessHandler(d=>{D=d;if(!R.date){R.date=d.now.date;R.shift=d.now.shift;renderRep();loadPerf()}})
   .withFailureHandler(e=>toast('Lỗi: '+e.message)).getInit()}
 function renderRep(){
  $('rdate').value=R.date;
