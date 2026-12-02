@@ -278,7 +278,7 @@ function setEx(rows,label){
 }
 function exList(){
  const rows=_lineLeaderExport.rows||[];
- const safe=String(_lineLeaderExport.label||'Danh_sach').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'Danh_sach';
+ const safe=String(_lineLeaderExport.label||'Danh_sach').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'Danh_sach';
  const data=[eH,...rows.map(e=>[e[0],e[1],e[3],e[10]||'Chưa phân ca',e[4],e[5],e[6],e[7],e[8],fd(e[2])])];
  const wb=XLSX.utils.book_new();
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'Danh sach');
@@ -505,7 +505,7 @@ async function loadPairedCheckins(){
  finally{PAIRED.loading=false;render()}
 }
 function vPairedCheckins(){
- const head='<div class="card checkin-hero"><div class="tb" style="justify-content:space-between;margin:0"><div><h2>LẤY DỮ LIỆU GHÉP CẶP RA VÀO</h2><div class="note">Dữ liệu chỉ đọc từ ERP, hiển thị theo mẫu Excel ghép cặp</div></div><div class="checkin-toolbar"><label>Từ ngày <input id="pairFrom" type="date" value="'+esc(PAIRED.from)+'" onchange="setPairedDate(\\'from\\',this.value)"></label><label>Đến ngày <input id="pairTo" type="date" value="'+esc(PAIRED.to)+'" onchange="setPairedDate(\\'to\\',this.value)"></label><label>Ca <select onchange="PAIRED.shift=this.value;render()"><option value="all" '+((PAIRED.shift||'all')==='all'?'selected':'')+'>Tất cả</option><option value="Hành Chính" '+(PAIRED.shift==='Hành Chính'?'selected':'')+'>Hành Chính</option><option value="Ca Đêm" '+(PAIRED.shift==='Ca Đêm'?'selected':'')+'>Ca Đêm</option></select></label><button class="b g" onclick="loadPairedCheckins()" '+(PAIRED.loading?'disabled':'')+'>Tải dữ liệu</button></div></div></div>';
+ const head='<div class="card checkin-hero"><div class="tb" style="justify-content:space-between;margin:0"><div><h2>LẤY DỮ LIỆU GHÉP CẶP RA VÀO</h2><div class="note">Dữ liệu chỉ đọc từ ERP, hiển thị theo mẫu Excel ghép cặp</div></div><div class="checkin-toolbar"><label>Từ ngày <input id="pairFrom" type="date" value="'+esc(PAIRED.from)+'" onchange="setPairedDate(\'from\',this.value)"></label><label>Đến ngày <input id="pairTo" type="date" value="'+esc(PAIRED.to)+'" onchange="setPairedDate(\'to\',this.value)"></label><label>Ca <select onchange="PAIRED.shift=this.value;render()"><option value="all" '+((PAIRED.shift||'all')==='all'?'selected':'')+'>Tất cả</option><option value="Hành Chính" '+(PAIRED.shift==='Hành Chính'?'selected':'')+'>Hành Chính</option><option value="Ca Đêm" '+(PAIRED.shift==='Ca Đêm'?'selected':'')+'>Ca Đêm</option></select></label><button class="b g" onclick="loadPairedCheckins()" '+(PAIRED.loading?'disabled':'')+'>Tải dữ liệu</button></div></div></div>';
  if(PAIRED.loading)return head+'<div class="card"><div class="note">Đang tải danh sách ghép cặp từ ERP...</div></div>';
  if(PAIRED.error)return head+'<div class="card"><div class="msg e">'+esc(PAIRED.error)+'</div></div>';
  if(PAIRED.rows===null)return head+'<div class="card"><div class="note">Chọn khoảng ngày rồi bấm “Tải dữ liệu”. Chỉ tài khoản Admin có thể truy cập tab này.</div></div>';
