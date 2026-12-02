@@ -80,13 +80,24 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
 <script>
 let D={E:[],R:[],L:[],M:[],me:{name:"",role:""}};
-const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Unplan và loss VL','Chấm công'];
+const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Unplan và loss VL','Chấm công','Lấy dữ liệu ghép cặp ra vào'];
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
 const CODE={P:'Nghỉ Phép Năm (P)',"P/2":'1/2 phép (P/2)',RCC:'Nghỉ không lương có chuyên cần (RCC)',SO:'Shift Off (SO)',TN:'Nghỉ bị tai nạn (TN)',VS:'Nghỉ vợ sinh (VS)',R:'Nghỉ không lương (R)',TD:'Nghỉ tự do (TD)',O:'Nghỉ Ốm (O)',NC:'Nghỉ cưới (NC)',T:'Nghỉ tang (T)',"ĐM":'Đi muộn (ĐM)',Stop:'Nghỉ việc (Stop)'};
 const TYPES=['Chính thức','Thời vụ','Sinh viên'];
 const TD=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 let S={adds:[],res:{},leaves:[]},tab=0,st={sh:['A','C','HC'],lt:[],ld:'',line:'',type:'Chính thức',q:'',mode:'day',day:TD,newDay:TD,ovLine:'',ovLineQ:'',mon:TD.slice(0,7),yr:TD.slice(0,4),rq:'',rm:'',rt:'',rn:100,mq:'',mn:100,lq:'',msg:'',regRequests:[]};
 let db=null,docRef=null;
+const PAIR_COLUMNS=[
+ {head:'Mã NV',keys:['ma nv','ma nhan vien','employee id','employee code','emp id','emp_id','employee_id','employeeid','employeecode','employee_code','alias id','alias_id','person id','person_id']},
+ {head:'Họ và tên',keys:['ho va ten','ho ten','employee name','employee_name','employeename','person name','person_name','personname','full name','fullname','name']},
+ {head:'Bộ phận',keys:['bo phan','department','department name','department_name','departmentname','dept','deptname']},
+ {head:'Ngày',keys:['ngay','date','work date','work_date','workdate','check date','check_date','checkdate','attendance date','attendancedate']},
+ {head:'Ca làm việc/Shift',keys:['ca lam viec shift','ca lam viec','shift','shift name','shift_name','shiftname','work shift','work_shift','workshift']},
+ {head:'Vào',keys:['vao','in','in time','in_time','intime','check in','checkin','check_in','check in time','checkintime','first checkin time','first_checkin_time','firstcheckintime','time in','timein','start time','starttime']},
+ {head:'Ra',keys:['ra','out','out time','out_time','outtime','check out','checkout','check_out','check out time','checkouttime','last checkout time','lastcheckouttime','time out','timeout','end time','endtime']}
+];
+const PAIR_HEADERS=PAIR_COLUMNS.map(c=>c.head);
+let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:''};
 let identityCards=[],identityCardsLoaded=false,identitySyncBusy=false;
 async function loadIdentityCards(){
  if(!['admin','editor'].includes(D.me.role))return;
@@ -134,7 +145,7 @@ function tbl(h,rows,more){return `<div class="tw"><table><tr>${h.map(x=>`<th>${x
 function shiftKpi(a){const c=cnt(a,e=>e[3]),gs=r=>{const g=cnt(r,e=>{const n=nz(e[9]);return n==='nam'?'Nam':n==='nu'?'Nữ':'Khác'});return `Nam ${g.Nam||0} · Nữ ${g['Nữ']||0}${g['Khác']?' · Chưa rõ '+g['Khác']:''}`},s=k=>gs(a.filter(e=>e[3]===k));return kpi([['Tổng nhân lực',a.length,gs(a)],['Ca A',c.A||0,s('A')],['Ca C',c.C||0,s('C')],['Hành chính (HC)',c.HC||0,s('HC')]])}
 const eRow=e=>[esc(e[0]),esc(e[1]),esc(e[3]),esc(e[10]||'Chưa phân ca'),esc(e[4]),esc(e[5]),esc(e[6]),esc(e[7]),esc(e[8]),fd(e[2])];
 const eH=['Mã NV','Họ tên','Ca','Ca làm việc','Loại','Vendor','Line','Chức vụ','Quản lý','Ngày vào'];
-function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if((i===1||i===11)&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
+function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&D.me.role!=='admin')return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if((i===1||i===11)&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
@@ -453,6 +464,43 @@ function toggleResignWeekday(i,checked){
  st.rn=100;
  render();
 }
+
+function pairKey(s){return nz(s).replace(/[^a-z0-9]/g,'')}
+function pairedValues(row){
+ if(Array.isArray(row))return PAIR_HEADERS.map((_,i)=>String(row[i]??''));
+ const keys=Object.keys(row||{});
+ return PAIR_COLUMNS.map(col=>{
+  const match=keys.find(k=>col.keys.some(a=>pairKey(k)===pairKey(a)));
+  return match==null?'':String(row[match]??'');
+ });
+}
+function setPairedDate(which,value){PAIRED[which]=value}
+async function loadPairedCheckins(){
+ const from=$('pairFrom')?.value||PAIRED.from,to=$('pairTo')?.value||PAIRED.to;
+ PAIRED.from=from;PAIRED.to=to;PAIRED.error='';
+ if(!from||!to){PAIRED.error='Chọn đủ ngày bắt đầu và ngày kết thúc';render();return}
+ if(from>to){PAIRED.error='Ngày bắt đầu phải trước hoặc bằng ngày kết thúc';render();return}
+ const requestRange=from+'|'+to;PAIRED.loading=true;render();
+ try{
+  const response=await HRCloud.api('/api/checkins/paired',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:from,end:to})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||'Không tải được dữ liệu ghép cặp');
+  if(requestRange!==PAIRED.from+'|'+PAIRED.to)return;
+  PAIRED.rows=Array.isArray(payload.rows)?payload.rows:[];
+  PAIRED.total=Number(payload.total??PAIRED.rows.length);
+ }catch(e){if(requestRange===PAIRED.from+'|'+PAIRED.to){PAIRED.rows=null;PAIRED.error=String(e?.message||'Không tải được dữ liệu ghép cặp')}}
+ finally{PAIRED.loading=false;render()}
+}
+function vPairedCheckins(){
+ const head='<div class="card checkin-hero"><div class="tb" style="justify-content:space-between;margin:0"><div><h2>LẤY DỮ LIỆU GHÉP CẶP RA VÀO</h2><div class="note">Dữ liệu chỉ đọc từ ERP, hiển thị theo mẫu Excel ghép cặp</div></div><div class="checkin-toolbar"><label>Từ ngày <input id="pairFrom" type="date" value="'+esc(PAIRED.from)+'" onchange="setPairedDate(\'from\',this.value)"></label><label>Đến ngày <input id="pairTo" type="date" value="'+esc(PAIRED.to)+'" onchange="setPairedDate(\'to\',this.value)"></label><button class="b g" onclick="loadPairedCheckins()" '+(PAIRED.loading?'disabled':'')+'>Tải dữ liệu</button></div></div></div>';
+ if(PAIRED.loading)return head+'<div class="card"><div class="note">Đang tải danh sách ghép cặp từ ERP...</div></div>';
+ if(PAIRED.error)return head+'<div class="card"><div class="msg e">'+esc(PAIRED.error)+'</div></div>';
+ if(PAIRED.rows===null)return head+'<div class="card"><div class="note">Chọn khoảng ngày rồi bấm “Tải dữ liệu”. Chỉ tài khoản Admin có thể truy cập tab này.</div></div>';
+ const rows=PAIRED.rows||[];
+ const count='<div class="card"><b>'+rows.length.toLocaleString('vi-VN')+'</b> dòng đang hiển thị'+(PAIRED.total!==rows.length?' · ERP báo tổng '+PAIRED.total.toLocaleString('vi-VN')+' dòng':'')+'</div>';
+ return head+count+tbl(PAIR_HEADERS,rows.map(r=>pairedValues(r).map(esc)));
+}
+
 function vResign(){
  const all=resigned().filter(x=>sf(x[3])&&x[7]);
  const currentYear=TD.slice(0,4);
@@ -963,6 +1011,9 @@ function exportTabXlsx(){
   sheet('Pivot cham cong',['Vendor / Loại nhân lực','Đi làm','OFF','Grand Total'],[...pv.items.map(([k,v])=>[k,v.work,v.off,v.total]),['TỔNG CỘNG',pv.work,pv.off,pv.total]]);
   sheet('Danh sach san xuat',['Mã NV','Họ tên','Vendor / Loại','Line','Ca','Giờ vào','Trạng thái'],rows.map(r=>[r.emp_id,r.emp_name,r.vendor,r.line,r.shift,r.first_checkin_time||'',r.status]));
   label='Cham_cong_'+(st.ckDate||TD);
+ }else if(tab===12){
+  sheet('Ghep cap vao ra',PAIR_HEADERS,(PAIRED.rows||[]).map(r=>pairedValues(r)));
+  label='Ghep_cap_vao_ra';
  }
  const date=new Date().toISOString().slice(0,10);
  XLSX.writeFile(wb,'bao_cao_'+label+'_'+date+'.xlsx');
@@ -1043,9 +1094,9 @@ async function save(ok){const b={adds:S.adds,res:S.res,restore:S.restore||[],lea
  if(err){const dup=/duplicate key|employees_pkey|employees_id_key/i.test(err),message=dup?'Mã NV đã tồn tại trong dữ liệu. Hãy kiểm tra mã nhân viên rồi thử lại.':'THẤT BẠI, chưa lưu: '+err;st.msg='!'+message;S={adds:[],res:{},leaves:[]};alert(message);await load();return}
  S={adds:[],res:{},leaves:[]};st.msg=ok||'Đã lưu vào máy chủ';await load()}
 async function load(){try{const r=await HRCloud.api('/api/data');if(r.status===401){location=window.HR_CONFIG.basePath+'login.html';return}if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'HTTP '+r.status)}D=await r.json();if(!Array.isArray(D.M))D.M=[];if(Array.isArray(D.L))D.L=D.L.map(x=>{if(Array.isArray(x)&&x[7])x[7]=String(x[7]).slice(0,10);return x});$('me').textContent=D.me.name+' ('+D.me.role+')';render()}catch(e){$('sub').textContent='Lỗi tải dữ liệu từ máy chủ: '+String(e?.message||e||'Lỗi không xác định')}}
-function render(){if(tab===7&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===8&&D.me.role!=='admin')tab=0;if(tab===11&&!['admin','editor'].includes(D.me.role))tab=0;$('app').className=tab===0?'overview':tab===1?'employees-page':'';$('nav').innerHTML=TABS.map((t,i)=>(i===7&&!['admin','editor'].includes(D.me.role))||(i===8&&D.me.role!=='admin')||(i===11&&!['admin','editor'].includes(D.me.role))?'':`<button class="${i===tab?'on':''}" onclick="setTab(${i})">${t}</button>`).join('');
+function render(){if(tab===7&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===8&&D.me.role!=='admin')tab=0;if(tab===11&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===12&&D.me.role!=='admin')tab=0;$('app').className=tab===0?'overview':tab===1?'employees-page':'';$('nav').innerHTML=TABS.map((t,i)=>(i===7&&!['admin','editor'].includes(D.me.role))||(i===8&&D.me.role!=='admin')||(i===11&&!['admin','editor'].includes(D.me.role))||(i===12&&D.me.role!=='admin')?'':`<button class="${i===tab?'on':''}" onclick="setTab(${i})">${t}</button>`).join('');
  $('sub').textContent='Dữ liệu trực tiếp · '+emps().length+' đang làm · '+resigned().length+' đã nghỉ việc · '+(D.L||[]).length+' lượt nghỉ đã tải';
- const keep=window.scrollY;$('app').innerHTML='<div class="tb" style="justify-content:flex-end"><button class="b g" onclick="exportTabXlsx()">Xuất Excel tab này</button></div>'+[vOverview,vEmployees,vLine,vLeader,vType,vLeave,vResign,vManage,vAdmin,vTopLeave,vCalendar,vCheckin][tab]();}
+ const keep=window.scrollY;$('app').innerHTML='<div class="tb" style="justify-content:flex-end"><button class="b g" onclick="exportTabXlsx()">Xuất Excel tab này</button></div>'+[vOverview,vEmployees,vLine,vLeader,vType,vLeave,vResign,vManage,vAdmin,vTopLeave,vCalendar,vCheckin,vPairedCheckins][tab]();}
 load();setInterval(()=>{if(!document.activeElement.matches('input,select'))load()},60000);
 </script></body></html>
 <!-- GitHub Pages redeploy trigger: overview UI update -->
