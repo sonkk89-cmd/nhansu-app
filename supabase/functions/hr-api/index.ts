@@ -222,6 +222,34 @@ Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: headers(origin) });
   try {
     const url = new URL(req.url), route = url.pathname.split("/hr-api")[1] || "/", method = req.method;
+    if (method === "POST" && route === "/api/register") {
+      const body = await req.json().catch(() => ({}));
+      const username = String(body.username || "").trim().toLowerCase();
+      const name = String(body.name || "").trim();
+      const password = String(body.password || "");
+      if (!/^[a-z0-9_.-]{3,30}$/.test(username)) return fail("Tên đăng nhập phải từ 3–30 ký tự và chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang", 400, origin);
+      if (name.length < 2 || name.length > 80) return fail("Họ tên phải từ 2 đến 80 ký tự", 400, origin);
+      if (password.length < 8 || password.length > 72) return fail("Mật khẩu phải từ 8 đến 72 ký tự", 400, origin);
+      const { data: existingUsers, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (listError) throw listError;
+      const email = usernameEmail(username);
+      const existingProfile = await admin.from("hr_users").select("id,username").limit(1000);
+      if (existingProfile.error) throw existingProfile.error;
+      if ((existingProfile.data || []).some((x: any) => String(x.username).toLowerCase() === username)) return fail("Tên đăng nhập đã được sử dụng", 409, origin);
+      const oldAuth = (existingUsers.users || []).find((x: any) => String(x.email || "").toLowerCase() === email);
+      if (oldAuth?.app_metadata?.registration_status === "pending") return reply({ ok: true, message: "Yêu cầu đăng ký của bạn đã được gửi. Vui lòng chờ Admin xét duyệt." }, 200, origin);
+      if (oldAuth) return fail("Tên đăng nhập đã tồn tại hoặc cần Admin kiểm tra", 409, origin);
+      const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+      let ipHash = "";
+      if (ip) { const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)); ipHash = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join(""); }
+      if (ipHash) {
+        const recent = (existingUsers.users || []).filter((x: any) => x.app_metadata?.registration_status === "pending" && x.app_metadata?.registration_ip_hash === ipHash && Date.now() - Date.parse(x.app_metadata?.registration_requested_at || "") < 60 * 60 * 1000);
+        if (recent.length >= 5) return fail("Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau một giờ.", 429, origin);
+      }
+      const { error: createError } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name }, app_metadata: { registration_status: "pending", registration_ip_hash: ipHash, registration_requested_at: new Date().toISOString() } });
+      if (createError) throw createError;
+      return reply({ ok: true, message: "Đã gửi yêu cầu đăng ký. Tài khoản sẽ sử dụng được sau khi Admin xét duyệt." }, 200, origin);
+    }
     if (method === "POST" && route === "/api/login") {
       const body = await req.json(), username = String(body.username || "").trim();
       if (!username || !body.password) return fail("Nhập tài khoản và mật khẩu", 400, origin);
@@ -232,7 +260,10 @@ Deno.serve(async req => {
       const error = authResult?.error;
       if (error || !data?.session || !data?.user) return fail("Không nhận được phiên đăng nhập từ Supabase Auth", 401, origin);
       const { data: profile } = await admin.from("hr_users").select("username,name,role").eq("id", data.user.id).maybeSingle();
-      if (!profile) return fail("Tài khoản chưa được cấp quyền trong hệ thống nhân sự", 403, origin);
+      if (!profile) {
+        if (data.user.app_metadata?.registration_status === "pending") return fail("Tài khoản đang chờ Admin xét duyệt. Bạn sẽ đăng nhập được sau khi yêu cầu được duyệt.", 403, origin);
+        return fail("Tài khoản chưa được cấp quyền trong hệ thống nhân sự", 403, origin);
+      }
       return reply({ ok: true, token: data.session.access_token, user: profile }, 200, origin);
     }
     const user = await currentUser(req);
@@ -591,6 +622,44 @@ Deno.serve(async req => {
       if (importError) throw importError;
       await audit(user.username, "system_reset", `Xây lại dữ liệu: đã xóa ${employeeCount} nhân viên, ${leaveCount} lượt nghỉ và ${maternityCount} hồ sơ nghỉ sinh`);
       return reply({ ok: true, removed: { employees: employeeCount, leaves: leaveCount, maternity: maternityCount } }, 200, origin);
+    }
+    if (route === "/api/registration-requests" && method === "GET") {
+      requireRole(user, ["admin"]);
+      const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (error) throw error;
+      const pending = (data.users || []).filter((x: any) => x.app_metadata?.registration_status === "pending").map((x: any) => ({ id: x.id, username: String(x.email || "").replace(/@hr\.internal$/i, ""), name: String(x.user_metadata?.full_name || ""), created_at: x.app_metadata?.registration_requested_at || x.created_at }));
+      pending.sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)));
+      return reply(pending, 200, origin);
+    }
+    const reviewRegistration = route.match(/^\/api\/registration-requests\/([0-9a-f-]{36})\/(approve|reject)$/i);
+    if (method === "POST" && reviewRegistration) {
+      requireRole(user, ["admin"]);
+      const targetId = reviewRegistration[1], action = reviewRegistration[2].toLowerCase();
+      const { data: targetData, error: targetError } = await admin.auth.admin.getUserById(targetId);
+      if (targetError || !targetData.user) return fail("Không tìm thấy yêu cầu đăng ký", 404, origin);
+      const target = targetData.user;
+      if (target.app_metadata?.registration_status !== "pending") return fail("Yêu cầu này không còn ở trạng thái chờ duyệt", 409, origin);
+      const username = String(target.email || "").replace(/@hr\.internal$/i, "").toLowerCase();
+      const name = String(target.user_metadata?.full_name || username);
+      if (action === "reject") {
+        const { error } = await admin.auth.admin.deleteUser(targetId);
+        if (error) throw error;
+        await audit(user.username, "registration_reject", username);
+        return reply({ ok: true }, 200, origin);
+      }
+      if (!/^[a-z0-9_.-]{3,30}$/.test(username)) return fail("Thông tin yêu cầu không hợp lệ", 400, origin);
+      const { data: duplicate, error: duplicateError } = await admin.from("hr_users").select("id").eq("username", username).maybeSingle();
+      if (duplicateError) throw duplicateError;
+      if (duplicate && duplicate.id !== targetId) return fail("Tên đăng nhập đã được một tài khoản khác sử dụng", 409, origin);
+      const { error: metadataError } = await admin.auth.admin.updateUserById(targetId, { app_metadata: { ...(target.app_metadata || {}), registration_status: "approved" } });
+      if (metadataError) throw metadataError;
+      const { error: profileError } = await admin.from("hr_users").upsert({ id: targetId, username, name, role: "viewer", hr_view: true, hr_input: false, hr_full: false, sx_view: true, sx_input: false, sx_full: false });
+      if (profileError) {
+        await admin.auth.admin.updateUserById(targetId, { app_metadata: { ...(target.app_metadata || {}), registration_status: "pending" } });
+        throw profileError;
+      }
+      await audit(user.username, "registration_approve", username + " (viewer)");
+      return reply({ ok: true }, 200, origin);
     }
     if (route === "/api/users" && method === "GET") {
       requireRole(user, ["admin"]); const { data, error } = await admin.from("hr_users").select("username,name,role").order("username");
