@@ -19,7 +19,24 @@ const headers = (origin: string | null) => ({
 const reply = (data: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(data), { status, headers: headers(origin) });
 const fail = (message: string, status = 400, origin: string | null = null) => reply({ error: message }, status, origin);
-const roleSet = new Set(["admin", "editor", "viewer"]);
+const roleSet = new Set(["admin", "editor", "viewer", "production_editor"]);
+const permissionColumns = ["hr_view", "hr_input", "hr_full", "sx_view", "sx_input", "sx_full"] as const;
+const defaultPermissions = (role: string) => role === "admin"
+  ? { hr_view: true, hr_input: true, hr_full: true, sx_view: true, sx_input: true, sx_full: true }
+  : role === "editor"
+    ? { hr_view: true, hr_input: true, hr_full: false, sx_view: true, sx_input: true, sx_full: false }
+    : role === "production_editor"
+      ? { hr_view: true, hr_input: false, hr_full: false, sx_view: true, sx_input: true, sx_full: false }
+      : { hr_view: true, hr_input: false, hr_full: false, sx_view: true, sx_input: false, sx_full: false };
+const normalizePermissions = (value: any, role: string) => {
+  const defaults = defaultPermissions(role);
+  const source = value && typeof value === "object" ? value : {};
+  const result: Record<string, boolean> = {};
+  for (const key of permissionColumns) result[key] = typeof source[key] === "boolean" ? source[key] : defaults[key];
+  if (result.hr_full) result.hr_view = result.hr_input = true;
+  if (result.sx_full) result.sx_view = result.sx_input = true;
+  return result;
+};
 const usernameEmail = (name: string) => `${name.toLowerCase()}@hr.internal`;
 const countRows = async (table: string, query: (q: any) => any = q => q) => {
   const { count, error } = await query(admin.from(table).select("*", { count: "exact", head: true }));
@@ -662,8 +679,28 @@ Deno.serve(async req => {
       return reply({ ok: true }, 200, origin);
     }
     if (route === "/api/users" && method === "GET") {
-      requireRole(user, ["admin"]); const { data, error } = await admin.from("hr_users").select("username,name,role").order("username");
-      if (error) throw error; return reply(data, 200, origin);
+      requireRole(user, ["admin"]);
+      const { data, error } = await admin.from("hr_users")
+        .select("username,name,role,hr_view,hr_input,hr_full,sx_view,sx_input,sx_full")
+        .order("username");
+      if (error) throw error;
+      return reply(data, 200, origin);
+    }
+    if (route === "/api/users/permissions" && method === "POST") {
+      requireRole(user, ["admin"]);
+      const body = await req.json();
+      const username = String(body.username || "").trim();
+      if (!username) return fail("Thiếu tên tài khoản", 400, origin);
+      const { data: target, error: targetError } = await admin.from("hr_users")
+        .select("id,role").eq("username", username).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return fail("Không tìm thấy tài khoản cần phân quyền", 404, origin);
+      if (target.role === "admin") return fail("Tài khoản quản trị luôn có toàn quyền", 400, origin);
+      const permissions = normalizePermissions(body.permissions, target.role);
+      const { error } = await admin.from("hr_users").update(permissions).eq("id", target.id);
+      if (error) throw error;
+      await audit(user.username, "user_permissions", username + " " + JSON.stringify(permissions));
+      return reply({ ok: true, username, permissions }, 200, origin);
     }
     if (route === "/api/users" && method === "POST") {
       requireRole(user, ["admin"]); const b = await req.json(), username = String(b.username||"").trim(), name = String(b.name||"").trim() || username;
@@ -682,7 +719,8 @@ Deno.serve(async req => {
       } else if (b.password) {
         const { error } = await admin.auth.admin.updateUserById(uid, { password: String(b.password) }); if (error) throw error;
       }
-      const { error } = await admin.from("hr_users").upsert({ id: uid, username, name, role: b.role }); if (error) throw error;
+      const permissions = normalizePermissions(b.permissions, b.role);
+      const { error } = await admin.from("hr_users").upsert({ id: uid, username, name, role: b.role, ...permissions }); if (error) throw error;
       await audit(user.username,"user_save",`${username} (${b.role})${b.password ? " đổi mật khẩu" : ""}`);
       return reply({ok:true},200,origin);
     }
