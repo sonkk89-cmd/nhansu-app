@@ -486,8 +486,21 @@ async function loadPairedCheckins(){
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(payload.error||'Không tải được dữ liệu ghép cặp');
   if(requestRange!==PAIRED.from+'|'+PAIRED.to)return;
-  PAIRED.rows=Array.isArray(payload.rows)?payload.rows:[];
-  PAIRED.total=Number(payload.total??PAIRED.rows.length);
+  if(Array.isArray(payload.rows)){
+   PAIRED.rows=payload.rows;
+  }else if(typeof payload.fileBase64==='string'){
+   if(!window.XLSX)throw new Error('Không tải được bộ đọc Excel');
+   const workbook=XLSX.read(payload.fileBase64,{type:'base64'});
+   const sheetName=workbook.SheetNames&&workbook.SheetNames[0];
+   if(!sheetName||!workbook.Sheets[sheetName])throw new Error('File Excel không có bảng dữ liệu');
+   const matrix=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',raw:false,blankrows:false});
+   if(!matrix.length)throw new Error('File Excel không có dòng tiêu đề');
+   const headers=matrix[0].map(v=>String(v??'').trim());
+   PAIRED.rows=matrix.slice(1).filter(row=>row.some(v=>String(v??'').trim()!=='')).map(row=>{
+    const item={};headers.forEach((key,i)=>{if(key)item[key]=row[i]??''});return item
+   });
+  }else throw new Error('ERP chưa trả dữ liệu Excel ghép cặp');
+  PAIRED.total=Number(payload.reported_total??payload.total??PAIRED.rows.length);
  }catch(e){if(requestRange===PAIRED.from+'|'+PAIRED.to){PAIRED.rows=null;PAIRED.error=String(e?.message||'Không tải được dữ liệu ghép cặp')}}
  finally{PAIRED.loading=false;render()}
 }
