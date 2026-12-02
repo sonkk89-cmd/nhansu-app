@@ -76,7 +76,7 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
  #app.employees-page table{min-width:1280px}
 }
 </style></head><body>
-<header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
+<header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
 <script>
 let D={E:[],R:[],L:[],M:[],me:{name:"",role:""}};
