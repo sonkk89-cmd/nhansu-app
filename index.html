@@ -510,7 +510,7 @@ function vPairedCheckins(){
  if(PAIRED.error)return head+'<div class="card"><div class="msg e">'+esc(PAIRED.error)+'</div></div>';
  if(PAIRED.rows===null)return head+'<div class="card"><div class="note">Chọn khoảng ngày rồi bấm “Tải dữ liệu”. Chỉ tài khoản Admin có thể truy cập tab này.</div></div>';
  const allRows=PAIRED.rows||[];
- const classifyShift=value=>{const v=String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/đ/g,'d');if(v.includes('hanh chinh'))return 'Hành Chính';if(v.includes('ca dem'))return 'Ca Đêm';return 'Khác'};
+ const classifyShift=value=>{const v=String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(v.includes('hanh chinh'))return 'Hành Chính';if(v.includes('ca dem'))return 'Ca Đêm';return 'Khác'};
  const selected=PAIRED.shift||'all';
  const shown=allRows.map(row=>({row,values:pairedValues(row)})).filter(item=>selected==='all'||classifyShift(item.values[4])===selected);
  const groups={};
