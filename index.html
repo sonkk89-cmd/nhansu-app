@@ -466,7 +466,7 @@ function toggleResignWeekday(i,checked){
 }
 
 function pairKey(s){return nz(s).replace(/[^a-z0-9]/g,'')}
-function pairedValues(row){
+let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'erp',shift:'all',search:'',searchTimer:null,searchComposing:false};(row){
  if(Array.isArray(row))return PAIR_HEADERS.map((_,i)=>String(row[i]??''));
  const keys=Object.keys(row||{});
  return PAIR_COLUMNS.map(col=>{
