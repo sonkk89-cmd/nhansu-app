@@ -97,7 +97,7 @@ const PAIR_COLUMNS=[
  {head:'Ra',keys:['ra','out','out time','out_time','outtime','check out','checkout','check_out','check out time','checkouttime','last checkout time','lastcheckouttime','time out','timeout','end time','endtime']}
 ];
 const PAIR_HEADERS=PAIR_COLUMNS.map(c=>c.head);
-let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'erp',shift:'all',search:'',searchTimer:null,searchComposing:false};
+let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'excel',groups:['A','C','HC'],workShift:'',search:'',searchTimer:null,searchComposing:false};
 let identityCards=[],identityCardsLoaded=false,identitySyncBusy=false;
 async function loadIdentityCards(){
  if(!['admin','editor'].includes(D.me.role))return;
@@ -497,68 +497,45 @@ function importPairedExcel(input){
  reader.onerror=()=>{PAIRED.uploadError='Không đọc được file Excel.';input.value='';render()};
  reader.readAsArrayBuffer(file);
 }
-function setPairedDate(which,value){PAIRED[which]=value}
-async function loadPairedCheckins(){
- const from=$('pairFrom')?.value||PAIRED.from,to=$('pairTo')?.value||PAIRED.to;
- PAIRED.from=from;PAIRED.to=to;PAIRED.error='';
- if(!from||!to){PAIRED.error='Chọn đủ ngày bắt đầu và ngày kết thúc';render();return}
- if(from>to){PAIRED.error='Ngày bắt đầu phải trước hoặc bằng ngày kết thúc';render();return}
- const requestRange=from+'|'+to;PAIRED.loading=true;render();
- try{
-  const response=await HRCloud.api('/api/checkins/paired',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:from,end:to})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||'Không tải được dữ liệu ghép cặp');
-  if(requestRange!==PAIRED.from+'|'+PAIRED.to)return;
-  if(Array.isArray(payload.rows)){
-   PAIRED.rows=payload.rows;
-  }else if(typeof payload.fileBase64==='string'){
-   if(!window.XLSX)throw new Error('Không tải được bộ đọc Excel');
-   const workbook=XLSX.read(payload.fileBase64,{type:'base64'});
-   const sheetName=workbook.SheetNames&&workbook.SheetNames[0];
-   if(!sheetName||!workbook.Sheets[sheetName])throw new Error('File Excel không có bảng dữ liệu');
-   const matrix=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',raw:false,blankrows:false});
-   if(!matrix.length)throw new Error('File Excel không có dòng tiêu đề');
-   const headers=matrix[0].map(v=>String(v??'').trim());
-   PAIRED.rows=matrix.slice(1).filter(row=>row.some(v=>String(v??'').trim()!=='')).map(row=>{
-    const item={};headers.forEach((key,i)=>{if(key)item[key]=row[i]??''});return item
-   });
-  }else throw new Error('ERP chưa trả dữ liệu Excel ghép cặp');
-  PAIRED.total=Number(payload.reported_total??payload.total??PAIRED.rows.length);PAIRED.source='erp';PAIRED.uploadError='';
- }catch(e){if(requestRange===PAIRED.from+'|'+PAIRED.to){PAIRED.rows=null;PAIRED.error=String(e?.message||'Không tải được dữ liệu ghép cặp')}}
- finally{PAIRED.loading=false;render()}
-}
+function setPairedDate(which,value){PAIRED[which]=value;render()}
+function togglePairedGroup(value){const i=PAIRED.groups.indexOf(value);i<0?PAIRED.groups.push(value):PAIRED.groups.splice(i,1);render()}
+function setPairedWorkShift(value){PAIRED.workShift=value;render()}
 function setPairedSearch(value){
  PAIRED.search=value;clearTimeout(PAIRED.searchTimer);if(PAIRED.searchComposing)return;
  const input=$('pairName'),cursor=input?.selectionStart;
  PAIRED.searchTimer=setTimeout(()=>{render();const next=$('pairName');if(next){next.focus({preventScroll:true});if(cursor!=null)next.setSelectionRange(cursor,cursor)}},220);
 }
 function vPairedCheckins(){
- const head='<div class="card checkin-hero"><div class="tb" style="justify-content:space-between;margin:0"><div><h2>LẤY DỮ LIỆU GHÉP CẶP RA VÀO</h2><div class="note">Dữ liệu chỉ đọc từ ERP, hiển thị theo mẫu Excel ghép cặp</div></div><div class="checkin-toolbar"><label>Từ ngày <input id="pairFrom" type="date" value="'+esc(PAIRED.from)+'" onchange="setPairedDate(\'from\',this.value)"></label><label>Đến ngày <input id="pairTo" type="date" value="'+esc(PAIRED.to)+'" onchange="setPairedDate(\'to\',this.value)"></label><label>Ca <select onchange="PAIRED.shift=this.value;render()"><option value="all" '+((PAIRED.shift||'all')==='all'?'selected':'')+'>Tất cả</option><option value="Hành Chính" '+(PAIRED.shift==='Hành Chính'?'selected':'')+'>Hành Chính</option><option value="Ca Đêm" '+(PAIRED.shift==='Ca Đêm'?'selected':'')+'>Ca Đêm</option></select></label><button class="b g" onclick="loadPairedCheckins()" '+(PAIRED.loading?'disabled':'')+'>Tải dữ liệu</button><button class="b g" type="button" onclick="$(\'pairedExcelFile\').click()">Chèn Excel</button><input id="pairedExcelFile" type="file" accept=".xlsx,.xls" style="display:none" onchange="importPairedExcel(this)"></div></div></div>';
- if(PAIRED.loading)return head+'<div class="card"><div class="note">Đang tải danh sách ghép cặp từ ERP...</div></div>';
+ const groupOptions=['A','C','HC'];
+ const groupFilter='<div class="tb" style="gap:6px"><span class="k">Hiển thị ca:</span>'+groupOptions.map(k=>'<label class="card" style="margin:0;padding:7px 12px;cursor:pointer;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(PAIRED.groups.includes(k)?'checked':'')+' onchange="togglePairedGroup(\''+k+'\')">Ca '+k+'</label>').join('')+'<span class="k" style="margin-left:8px">Ca làm việc:</span><select onchange="setPairedWorkShift(this.value)"><option value="" '+(!PAIRED.workShift?'selected':'')+'>Tất cả</option><option value="day" '+(PAIRED.workShift==='day'?'selected':'')+'>Ca ngày</option><option value="night" '+(PAIRED.workShift==='night'?'selected':'')+'>Ca đêm</option></select></div>';
+ const head='<div class="card checkin-hero"><div class="tb" style="justify-content:space-between;margin:0"><div><h2>LẤY DỮ LIỆU GHÉP CẶP RA VÀO</h2><div class="note">Tổng hợp theo danh sách nhân lực đang có và dữ liệu Excel đã chèn</div></div><div class="checkin-toolbar"><label>Từ ngày <input id="pairFrom" type="date" value="'+esc(PAIRED.from)+'" onchange="setPairedDate(\'from\',this.value)"></label><label>Đến ngày <input id="pairTo" type="date" value="'+esc(PAIRED.to)+'" onchange="setPairedDate(\'to\',this.value)"></label><button class="b g" type="button" onclick="$(\'pairedExcelFile\').click()">Chèn Excel</button><input id="pairedExcelFile" type="file" accept=".xlsx,.xls" style="display:none" onchange="importPairedExcel(this)"></div></div>'+groupFilter+'</div>';
  if(PAIRED.error)return head+'<div class="card"><div class="msg e">'+esc(PAIRED.error)+'</div></div>';
- if(PAIRED.rows===null)return head+'<div class="card"><div class="note">Chọn khoảng ngày rồi bấm “Tải dữ liệu”. Chỉ tài khoản Admin có thể truy cập tab này.</div></div>';
+ if(PAIRED.rows===null)return head+'<div class="card"><div class="note">Chọn khoảng ngày, chèn file Excel ghép cặp để xem tổng hợp. Tab này chỉ dành cho Admin.</div></div>';
  const allRows=PAIRED.rows||[];
- const classifyShift=value=>{const v=String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(v.includes('hanh chinh'))return 'Hành Chính';if(v.includes('ca dem'))return 'Ca Đêm';return 'Khác'};
- const selected=PAIRED.shift||'all';
+ const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
+ const dateKey=value=>{const s=String(value??'').trim();let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return ''};
+ const inRange=from=>{const date=dateKey(from);return date&&(!PAIRED.from||date>=PAIRED.from)&&(!PAIRED.to||date<=PAIRED.to)};
+ if(PAIRED.from&&PAIRED.to&&PAIRED.from>PAIRED.to)return head+'<div class="card"><div class="msg e">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</div></div>';
+ const pairedWorkShift=value=>{const v=norm(value);if(v.includes('ca dem')||v.includes('night'))return 'night';if(v.includes('ca ngay')||v.includes('hanh chinh')||v.includes('day'))return 'day';return ''};
  const normalizeSearch=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
  const search=normalizeSearch(PAIRED.search);
- const shown=allRows.map(row=>({row,values:pairedValues(row)})).filter(item=>(selected==='all'||classifyShift(item.values[4])===selected)&&(!search||normalizeSearch(item.values[1]).includes(search)||normalizeSearch(item.values[0]).includes(search)));
+ const shown=allRows.map(row=>({row,values:pairedValues(row)})).filter(item=>inRange(item.values[3])&&(!search||normalizeSearch(item.values[1]).includes(search)||normalizeSearch(item.values[0]).includes(search)));
  const employeesById=new Map((D.E||[]).map(e=>[String(e[0]||'').trim().toLocaleUpperCase(),e]));
- const groups={};
- shown.forEach(({values})=>{
-  const employee=employeesById.get(String(values[0]||'').trim().toLocaleUpperCase());
-  if(!employee)return;
+ const summaryGroups={};
+ const workedIds=new Set(shown.filter(({values})=>String(values[5]||'').trim()).filter(({values})=>{if(!PAIRED.workShift)return true;const employee=employeesById.get(String(values[0]||'').trim().toLocaleUpperCase());return employee&&pairedWorkShift(values[4])===PAIRED.workShift&&pairedWorkShift(employee[10])===PAIRED.workShift}).map(({values})=>String(values[0]||'').trim().toLocaleUpperCase()).filter(Boolean));
+ const roster=[...employeesById.values()].filter(employee=>PAIRED.groups.includes(String(employee[3]||'').trim().toUpperCase())&&(!PAIRED.workShift||(PAIRED.workShift==='day'?norm(employee[10])==='ca ngay'||norm(employee[10])==='day':norm(employee[10])==='ca dem'||norm(employee[10])==='night'))&&(!search||normalizeSearch(employee[0]+' '+employee[1]).includes(search)));
+ roster.forEach(employee=>{
   const vendor=String(employee[5]||'').trim(),employeeType=String(employee[4]||'').trim();
   const group=vendor||employeeType||'Chưa phân loại';
-  const x=groups[group]||(groups[group]={work:0,off:0,total:0});
-  if(String(values[5]||'').trim())x.work++;else x.off++;
+  const x=summaryGroups[group]||(summaryGroups[group]={work:0,off:0,total:0});
+  if(workedIds.has(String(employee[0]||'').trim().toLocaleUpperCase()))x.work++;else x.off++;
   x.total++;
  });
- const totals=Object.values(groups).reduce((a,x)=>({work:a.work+x.work,off:a.off+x.off,total:a.total+x.total}),{work:0,off:0,total:0});
- const summaryRows=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'vi')).map(([group,x])=>[esc(group),'<b class="checkin-work">'+x.work+'</b>','<b class="checkin-off">'+x.off+'</b>','<b>'+x.total+'</b>']);
+ const totals=Object.values(summaryGroups).reduce((a,x)=>({work:a.work+x.work,off:a.off+x.off,total:a.total+x.total}),{work:0,off:0,total:0});
+ const summaryRows=Object.entries(summaryGroups).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'vi')).map(([group,x])=>[esc(group),'<b class="checkin-work">'+x.work+'</b>','<b class="checkin-off">'+x.off+'</b>','<b>'+x.total+'</b>']);
  if(summaryRows.length)summaryRows.push(['<b>TỔNG CỘNG</b>','<b class="checkin-work">'+totals.work+'</b>','<b class="checkin-off">'+totals.off+'</b>','<b>'+totals.total+'</b>']);
- const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Chỉ tính nhân viên có trong DS nhân lực sản xuất · '+esc(selected==='all'?'Tất cả ca':selected)+'</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','OFF','Grand Total'],summaryRows)+'</div>';
- const count='<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+shown.length.toLocaleString('vi-VN')+'</b> dòng theo bộ lọc'+(PAIRED.source==='excel'?' · Nguồn: Excel (chỉ tổng hợp, chưa lưu)':'')+(PAIRED.source!=='excel'&&PAIRED.total!==shown.length?' · ERP báo tổng '+Number(PAIRED.total||0).toLocaleString('vi-VN')+' dòng':'')+(PAIRED.uploadError?'<div class="msg e">'+esc(PAIRED.uploadError)+'</div>':'')+'</div><input id="pairName" type="search" placeholder="Tìm theo tên hoặc mã nhân viên" aria-label="Tìm theo tên hoặc mã nhân viên" value="'+esc(PAIRED.search||'')+'" style="width:min(100%,460px)" oninput="setPairedSearch(this.value)" oncompositionstart="PAIRED.searchComposing=true;clearTimeout(PAIRED.searchTimer)" oncompositionend="PAIRED.searchComposing=false;setPairedSearch(this.value)"></div>';
+ const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Từ danh sách nhân lực · '+esc(PAIRED.workShift==='day'?'Ca ngày':PAIRED.workShift==='night'?'Ca đêm':'Tất cả ca')+' · '+esc(PAIRED.from)+' đến '+esc(PAIRED.to)+'</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','Nghỉ','Tổng nhân viên'],summaryRows)+'</div>';
+ const count='<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+shown.length.toLocaleString('vi-VN')+'</b> dòng trong Excel theo khoảng ngày'+(PAIRED.source==='excel'?' · Chỉ tổng hợp, chưa lưu':'')+(PAIRED.uploadError?'<div class="msg e">'+esc(PAIRED.uploadError)+'</div>':'')+'</div><input id="pairName" type="search" placeholder="Tìm theo tên hoặc mã nhân viên" aria-label="Tìm theo tên hoặc mã nhân viên" value="'+esc(PAIRED.search||'')+'" style="width:min(100%,460px)" oninput="setPairedSearch(this.value)" oncompositionstart="PAIRED.searchComposing=true;clearTimeout(PAIRED.searchTimer)" oncompositionend="PAIRED.searchComposing=false;setPairedSearch(this.value)"></div>';
  return head+summary+count+tbl(PAIR_HEADERS,shown.map(item=>item.values.map(esc)));
 }
 function vResign(){
