@@ -547,8 +547,9 @@ function vPairedCheckins(){
  const groups={};
  shown.forEach(({values})=>{
   const employee=employeesById.get(String(values[0]||'').trim().toLocaleUpperCase());
-  const vendor=String(employee?.[5]||'').trim(),employeeType=String(employee?.[4]||'').trim();
-  const group=vendor||employeeType||(employee?'Chưa phân loại':'Chưa có trong DS nhân lực');
+  if(!employee)return;
+  const vendor=String(employee[5]||'').trim(),employeeType=String(employee[4]||'').trim();
+  const group=vendor||employeeType||'Chưa phân loại';
   const x=groups[group]||(groups[group]={work:0,off:0,total:0});
   if(String(values[5]||'').trim())x.work++;else x.off++;
   x.total++;
@@ -556,7 +557,7 @@ function vPairedCheckins(){
  const totals=Object.values(groups).reduce((a,x)=>({work:a.work+x.work,off:a.off+x.off,total:a.total+x.total}),{work:0,off:0,total:0});
  const summaryRows=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'vi')).map(([group,x])=>[esc(group),'<b class="checkin-work">'+x.work+'</b>','<b class="checkin-off">'+x.off+'</b>','<b>'+x.total+'</b>']);
  if(summaryRows.length)summaryRows.push(['<b>TỔNG CỘNG</b>','<b class="checkin-work">'+totals.work+'</b>','<b class="checkin-off">'+totals.off+'</b>','<b>'+totals.total+'</b>']);
- const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Dựa trên danh sách nhân lực sản xuất · '+esc(selected==='all'?'Tất cả ca':selected)+'</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','OFF','Grand Total'],summaryRows)+'</div>';
+ const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Chỉ tính nhân viên có trong DS nhân lực sản xuất · '+esc(selected==='all'?'Tất cả ca':selected)+'</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','OFF','Grand Total'],summaryRows)+'</div>';
  const count='<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+shown.length.toLocaleString('vi-VN')+'</b> dòng theo bộ lọc'+(PAIRED.source==='excel'?' · Nguồn: Excel (chỉ tổng hợp, chưa lưu)':'')+(PAIRED.source!=='excel'&&PAIRED.total!==shown.length?' · ERP báo tổng '+Number(PAIRED.total||0).toLocaleString('vi-VN')+' dòng':'')+(PAIRED.uploadError?'<div class="msg e">'+esc(PAIRED.uploadError)+'</div>':'')+'</div><input id="pairName" type="search" placeholder="Tìm theo tên hoặc mã nhân viên" aria-label="Tìm theo tên hoặc mã nhân viên" value="'+esc(PAIRED.search||'')+'" style="width:min(100%,460px)" oninput="setPairedSearch(this.value)" oncompositionstart="PAIRED.searchComposing=true;clearTimeout(PAIRED.searchTimer)" oncompositionend="PAIRED.searchComposing=false;setPairedSearch(this.value)"></div>';
  return head+summary+count+tbl(PAIR_HEADERS,shown.map(item=>item.values.map(esc)));
 }
