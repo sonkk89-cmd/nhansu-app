@@ -81,13 +81,14 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
 <script>
 let D={E:[],R:[],L:[],M:[],me:{name:"",role:""}};
-const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Unplan và loss VL','Chấm công','Lấy dữ liệu ghép cặp ra vào'];
+const TABS=['Tổng quan','DS nhân viên','Theo line','Theo Leader','Theo loại','Nghỉ hằng ngày','Nghỉ việc','Thêm/Nghỉ việc/ nghỉ sinh','Quản trị','TOP nhân lực nghỉ nhiều nhất','Unplan và loss VL','NV 1 ngày','Lấy dữ liệu ghép cặp ra vào'];
 const WD=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
 const CODE={P:'Nghỉ Phép Năm (P)',"P/2":'1/2 phép (P/2)',RCC:'Nghỉ không lương có chuyên cần (RCC)',SO:'Shift Off (SO)',TN:'Nghỉ bị tai nạn (TN)',VS:'Nghỉ vợ sinh (VS)',R:'Nghỉ không lương (R)',TD:'Nghỉ tự do (TD)',O:'Nghỉ Ốm (O)',NC:'Nghỉ cưới (NC)',T:'Nghỉ tang (T)',"ĐM":'Đi muộn (ĐM)',Stop:'Nghỉ việc (Stop)'};
 const TYPES=['Chính thức','Thời vụ','Sinh viên'];
 const TD=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 let S={adds:[],res:{},leaves:[]},tab=0,st={sh:['A','C','HC'],lt:[],ld:'',line:'',type:'Chính thức',q:'',mode:'day',day:TD,newDay:TD,ovLine:'',ovLineQ:'',mon:TD.slice(0,7),yr:TD.slice(0,4),rq:'',rm:'',rt:'',rn:100,mq:'',mn:100,lq:'',msg:'',regRequests:[]};
 let db=null,docRef=null;
+let ODW={rows:[],loaded:false,busy:false,error:'',message:''},odForm={id:'',date:TD,groupShift:'A',workShift:'day',vendor:'',quantity:''};
 const PAIR_COLUMNS=[
  {head:'Mã NV',keys:['ma nv','ma nhan vien','employee id','employee code','emp id','emp_id','employee_id','employeeid','employeecode','employee_code','alias id','alias_id','person id','person_id']},
  {head:'Họ và tên',keys:['ho va ten','ho ten','employee name','employee_name','employeename','person name','person_name','personname','full name','fullname','name']},
@@ -143,10 +144,15 @@ function bars(o,tot,click){const m=Math.max(1,...Object.values(o));return Object
 function barsO(keys,o){const m=Math.max(1,...keys.map(k=>o[k]||0));return keys.map(k=>`<div class="bar"><span>${esc(k)}</span><span class="t"><i style="width:${(o[k]||0)/m*100}%"></i></span><b>${o[k]||0}</b></div>`).join('')}
 function kpi(a){return `<div class="grid">${a.map(([k,v,s])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="k" style="margin-top:2px">${s}</div>`:''}</div>`).join('')}</div>`}
 function tbl(h,rows,more){return `<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" class="note">Không có dữ liệu</td></tr>`}</table></div>${more||''}`}
-function shiftKpi(a){const c=cnt(a,e=>e[3]),gs=r=>{const g=cnt(r,e=>{const n=nz(e[9]);return n==='nam'?'Nam':n==='nu'?'Nữ':'Khác'});return `Nam ${g.Nam||0} · Nữ ${g['Nữ']||0}${g['Khác']?' · Chưa rõ '+g['Khác']:''}`},s=k=>gs(a.filter(e=>e[3]===k));return kpi([['Tổng nhân lực',a.length,gs(a)],['Ca A',c.A||0,s('A')],['Ca C',c.C||0,s('C')],['Hành chính (HC)',c.HC||0,s('HC')]])}
+function oneDayOverviewRows(){
+ const selectedWorkShift=st.wsh==='Ca ngày'?'day':st.wsh==='Ca đêm'?'night':'';
+ return (ODW.rows||[]).filter(r=>String(r.work_date||'').slice(0,10)===st.day&&st.sh.includes(r.group_shift)&&(!selectedWorkShift||r.work_shift===selectedWorkShift));
+}
+function oneDayShiftTotal(group){return oneDayOverviewRows().filter(r=>r.group_shift===group).reduce((n,r)=>n+(Number(r.quantity)||0),0)}
+function shiftKpi(a){const c=cnt(a,e=>e[3]),gs=r=>{const g=cnt(r,e=>{const n=nz(e[9]);return n==='nam'?'Nam':n==='nu'?'Nữ':'Khác'});return `Nam ${g.Nam||0} · Nữ ${g['Nữ']||0}${g['Khác']?' · Chưa rõ '+g['Khác']:''}`},s=k=>gs(a.filter(e=>e[3]===k)),manual=oneDayOverviewRows().reduce((n,r)=>n+(Number(r.quantity)||0),0);return kpi([['Tổng nhân lực',a.length+manual,gs(a)+(manual?' · Thời vụ 1 ngày '+manual:'')],['Ca A',(c.A||0)+oneDayShiftTotal('A'),s('A')],['Ca C',(c.C||0)+oneDayShiftTotal('C'),s('C')],['Hành chính (HC)',(c.HC||0)+oneDayShiftTotal('HC'),s('HC')]])}
 const eRow=e=>[esc(e[0]),esc(e[1]),esc(e[3]),esc(e[10]||'Chưa phân ca'),esc(e[4]),esc(e[5]),esc(e[6]),esc(e[7]),esc(e[8]),fd(e[2])];
 const eH=['Mã NV','Họ tên','Ca','Ca làm việc','Loại','Vendor','Line','Chức vụ','Quản lý','Ngày vào'];
-function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if((i===1||i===11)&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
+function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
@@ -211,18 +217,17 @@ function exportOverviewResigned(){
 }
 function setOverviewDetail(k){st.ovDetail=st.ovDetail===k?'':k;st.ovDetailQ='';render()}
 function ovAtt(a){
- const visibleIds=new Set(a.map(e=>String(e[0])));
- const allL=leaves().filter(x=>x[7]===st.day&&visibleIds.has(String(x[0])));
- const leaveIds=new Set(allL.map(x=>String(x[0])));
- const n=a.filter(e=>leaveIds.has(String(e[0]))).length,w=a.length-n;
- const gone=resigned().filter(e=>e[7]===st.day&&sf(e[3])&&wf(e));
- const pc=a.length?(n/a.length*100).toFixed(1):'0.0';
+ const visibleIds=new Set(a.map(e=>String(e[0]))),allL=leaves().filter(x=>x[7]===st.day&&visibleIds.has(String(x[0]))),leaveIds=new Set(allL.map(x=>String(x[0])));
+ const n=a.filter(e=>leaveIds.has(String(e[0]))).length,w=a.length-n,od=oneDayOverviewRows(),odTotal=od.reduce((sum,r)=>sum+(Number(r.quantity)||0),0);
+ const gone=resigned().filter(e=>e[7]===st.day&&sf(e[3])&&wf(e)),pc=(a.length+odTotal)?(n/(a.length+odTotal)*100).toFixed(1):'0.0';
  const byType=['Chính thức','Thời vụ','Sinh viên'].map(type=>{const x=a.filter(e=>e[4]===type),daily=x.filter(e=>leaveIds.has(String(e[0]))).length,work=x.length-daily,off=gone.filter(e=>e[4]===type).length,rate=x.length?(work/x.length*100).toFixed(1)+'%':'0%';return [type,work,daily,off,rate]});
+ byType.push(['Thời Vụ 1 ngày',odTotal,0,0,odTotal?'100%':'0%']);
  const tile=(k,l,v,c)=>`<div class="card cl ${st.ovDetail===k?'sel':''}" onclick="setOverviewDetail('${k}')" style="flex:1;margin:0;border-left:4px solid ${c};padding:10px 12px;cursor:pointer"><div class="k">${l} </div><div class="v" style="font-size:24px">${v}</div></div>`;
  let detail='';
  if(st.ovDetail==='working'){
   const rows=a.filter(e=>!leaveIds.has(String(e[0]))).sort((x,y)=>String(x[0]).localeCompare(String(y[0]),'vi'));
-  detail=`<div class="card" style="margin-top:10px"><div class="tb" style="justify-content:space-between"><h3>Danh sách nhân lực đi làm · ${rows.length} người</h3><div class="tb"><button class="b" onclick="exportOverviewWorking()">Xuất Excel</button><button class="b g" onclick="setOverviewDetail('working')">Đóng</button></div></div>${tbl(eH,rows.map(eRow))}</div>`;
+  const odRows=od.map(r=>[esc(r.vendor),esc(r.group_shift),r.work_shift==='night'?'Ca đêm':'Ca ngày',Number(r.quantity)||0]);
+  detail=`<div class="card" style="margin-top:10px"><div class="tb" style="justify-content:space-between"><h3>Danh sách nhân lực đi làm · ${rows.length+odTotal} người</h3><div class="tb"><button class="b" onclick="exportOverviewWorking()">Xuất Excel</button><button class="b g" onclick="setOverviewDetail('working')">Đóng</button></div></div><h4>Nhân viên trong danh sách</h4>${tbl(eH,rows.map(eRow))}<h4>Thời vụ 1 ngày · số lượng theo Vendor</h4>${tbl(['Vendor','Ca','Ca làm việc','Số lượng'],odRows)}</div>`;
  }else if(st.ovDetail==='daily'){
   const rows=allL.filter(x=>leaveIds.has(String(x[0]))).sort((x,y)=>String(x[1]).localeCompare(String(y[1]),'vi'));
   detail=`<div class="card" style="margin-top:10px"><div class="tb" style="justify-content:space-between"><h3>Danh sách nhân lực nghỉ hằng ngày · ${rows.length} lượt</h3><div class="tb"><button class="b" onclick="exportOverviewDaily()">Xuất Excel</button><button class="b g" onclick="setOverviewDetail('daily')">Đóng</button></div></div>${tbl(['Mã NV','Họ tên','Line','Ca','Loại NL','Loại nghỉ','Lý do','Ngày'],rows.map(x=>[esc(x[0]),esc(x[1]),esc(x[2]),esc(x[3]),esc(x[4]),esc(CODE[x[5]]||x[5]),esc(x[6]),fd(x[7])]))}</div>`;
@@ -230,7 +235,8 @@ function ovAtt(a){
   const rows=gone.slice().sort((x,y)=>String(y[7]||'').localeCompare(String(x[7]||'')));
   detail=`<div class="card" style="margin-top:10px"><div class="tb" style="justify-content:space-between"><h3>Danh sách nhân lực nghỉ việc · ${rows.length} người</h3><div class="tb"><button class="b" onclick="exportOverviewResigned()">Xuất Excel</button><button class="b g" onclick="setOverviewDetail('resigned')">Đóng</button></div></div>${tbl(['Mã NV','Họ tên','Ngày vào','Ca','Loại','Vendor','Line','Ngày nghỉ','Lý do'],rows.map(x=>[esc(x[0]),esc(x[1]),fd(x[2]),esc(x[3]),esc(x[4]),esc(x[5]),esc(x[6]),fd(x[7]),esc(x[8])||'<span class="note">(chưa ghi lý do)</span>']))}</div>`;
  }
- return `<div style="margin-top:14px"><div class="k" style="margin-bottom:6px">Tình trạng nhân lực – ngày ${fd(st.day)}</div><div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">${tile('working','Nhân lực đi làm',w,CL.w)}${tile('daily','Nhân lực nghỉ hằng ngày',n,CL.a)}${tile('resigned','Nhân lực nghỉ việc',gone.length,'var(--er)')}</div><div class="k" style="margin:0 0 8px">Tỷ lệ nghỉ hằng ngày: ${pc}%</div>${tbl(['Ca','Đi làm','Nghỉ hằng ngày','Nghỉ việc','Tỷ lệ đi làm'],['A','C','HC'].map(c=>{const x=a.filter(e=>e[3]===c),k=x.filter(e=>leaveIds.has(String(e[0]))).length,r=gone.filter(e=>e[3]===c).length,work=x.length-k,rate=x.length?((work/x.length)*100).toFixed(1)+'%':'0%';return [c==='HC'?'HC':'Ca '+c,work,k,r,rate]}))}<h3 style="margin:14px 0 8px">Tình hình theo loại nhân lực</h3>${tbl(['Loại nhân lực','Đi làm','Nghỉ hằng ngày','Nghỉ việc','Tỷ lệ đi làm'],byType)}${detail}</div>`;
+ const doneByGroup=c=>{const x=a.filter(e=>e[3]===c),k=x.filter(e=>leaveIds.has(String(e[0]))).length,r=gone.filter(e=>e[3]===c).length,manual=od.filter(y=>y.group_shift===c).reduce((z,y)=>z+(Number(y.quantity)||0),0),work=x.length-k+manual,rate=x.length?((work/(x.length+manual))*100).toFixed(1)+'%':(manual?'100%':'0%');return [c==='HC'?'HC':'Ca '+c,work,k,r,rate]};
+ return `<div style="margin-top:14px"><div class="k" style="margin-bottom:6px">Tình trạng nhân lực – ngày ${fd(st.day)}</div><div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">${tile('working','Nhân lực đi làm',w+odTotal,CL.w)}${tile('daily','Nhân lực nghỉ hằng ngày',n,CL.a)}${tile('resigned','Nhân lực nghỉ việc',gone.length,'var(--er)')}</div><div class="k" style="margin:0 0 8px">Tỷ lệ nghỉ hằng ngày: ${pc}%</div>${tbl(['Ca','Đi làm','Nghỉ hằng ngày','Nghỉ việc','Tỷ lệ đi làm'],['A','C','HC'].map(doneByGroup))}<h3 style="margin:14px 0 8px">Tình hình theo loại nhân lực</h3>${tbl(['Loại nhân lực','Đi làm','Nghỉ hằng ngày','Nghỉ việc','Tỷ lệ đi làm'],byType)}${detail}</div>`;
 }
 function vNew(){
  const day=st.newDay||TD,act=emps().filter(e=>sf(e[3])&&wf(e)),rs=resigned().filter(e=>sf(e[3])&&wf(e)),o={};
@@ -254,12 +260,17 @@ function ovCtl(){return `<div class="tb"><span class="k">Ngày:</span><input typ
 function vstack(o){const m=Math.max(1,...Object.values(o).map(v=>v.w+v.a+v.r)),h=v=>`height:${v/m*80}px`;return `<div class="overview-line-chart-bars" style="display:flex;gap:6px;align-items:flex-end;height:130px;overflow-x:auto;padding-top:6px">${Object.entries(o).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>`<div class="cl" title="${esc(k)}: đi làm ${v.w}, nghỉ ${v.a}, nghỉ việc ${v.r}" onclick="selectOverviewLine(${esc(JSON.stringify(k))})" style="flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:11px;white-space:nowrap"><b style="color:${CL.w}">${v.w}</b>·<b style="color:${CL.a}">${v.a}</b>·<b style="color:${CL.r}">${v.r}</b></span><div style="width:68%;display:flex;flex-direction:column;margin-top:2px"><i style="${h(v.r)};background:${CL.r}"></i><i style="${h(v.a)};background:${CL.a}"></i><i style="${h(v.w)};background:${CL.w}"></i></div><span style="font-size:11px;color:var(--mu);margin-top:4px;text-align:center;line-height:1.2">${esc(k.replace('Line ',''))}</span></div>`).join('')}</div>`}
 function hstack(o){const T=v=>v.w+v.a+v.r,m=Math.max(1,...Object.values(o).map(T));return Object.entries(o).sort((a,b)=>T(b[1])-T(a[1])).map(([k,v])=>`<div class="bar" style="grid-template-columns:110px 1fr 92px"><span title="${esc(k)}">${esc(k)}</span><span class="t" style="display:flex;overflow:hidden">${['w','a','r'].map(c=>`<i style="width:${v[c]/m*100}%;min-width:0;border-radius:0;background:${CL[c]}"></i>`).join('')}</span><b style="font-size:12px"><span style="color:${CL.w}">${v.w}</span>·<span style="color:${CL.a}">${v.a}</span>·<span style="color:${CL.r}">${v.r}</span></b></div>`).join('')||'<div class="note">Không có dữ liệu</div>'}
 function vbars(o){const m=Math.max(1,...Object.values(o));return `<div style="display:flex;gap:6px;align-items:flex-end;height:220px;overflow-x:auto;padding-top:6px">${Object.entries(o).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>`<div class="cl" title="${esc(k)}" onclick="goLine('${esc(k)}')" style="flex:1;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><b style="font-size:12px">${v}</b><i style="display:block;width:68%;border-radius:4px 4px 0 0;background:var(--bar);min-height:2px;height:${v/m*150}px"></i><span style="font-size:11px;color:var(--mu);margin-top:4px;text-align:center;line-height:1.2">${esc(k.replace('Line ',''))}</span></div>`).join('')}</div>`}
-function vOverview(){const all=empsAt(st.day),a=all.filter(e=>st.sh.includes(e[3])&&wf(e));const t=cnt(a,e=>e[4]);const tv=a.filter(e=>e[4]==='Thời vụ');
+function vOverview(){
+ const all=empsAt(st.day),a=all.filter(e=>st.sh.includes(e[3])&&wf(e)),t=cnt(a,e=>e[4]),tv=a.filter(e=>e[4]==='Thời vụ');
  const chk=`<div class="tb"><span class="k">Hiển thị ca:</span>${[['A','Ca A'],['C','Ca C'],['HC','HC']].map(([k,l])=>`<label class="card" style="margin:0;padding:7px 12px;cursor:pointer;display:flex;gap:6px;align-items:center"><input type="checkbox" ${st.sh.includes(k)?'checked':''} onchange="tg('${k}')">${l}</label>`).join('')}<span class="k" style="margin-left:8px">Ca làm việc:</span><select onchange="go('wsh',this.value)"><option value="">Tất cả</option><option value="Ca ngày" ${st.wsh==='Ca ngày'?'selected':''}>Ca ngày</option><option value="Ca đêm" ${st.wsh==='Ca đêm'?'selected':''}>Ca đêm</option></select></div>`;
  const mx={};a.forEach(e=>{const k=(e[4]||'(trống)')+'|'+e[3];mx[k]=(mx[k]||0)+1});
- const types=[...new Set(a.map(e=>e[4]||'(trống)'))];
- return chk+ovCtl()+shiftKpi(a)+`<div class="cols"><div class="card"><h3>Ca làm việc × loại nhân lực</h3>${tbl(['Loại','Ca A','Ca C','HC','Tổng'],types.map(x=>[x,mx[x+'|A']||0,mx[x+'|C']||0,mx[x+'|HC']||0,t[x]||0]))}${ovAtt(a)}</div>
- <div class="card"><h3>Nhà thời vụ (vendor) hiện tại – ${tv.length} người</h3>${hstack(ovData(e=>e[5],e=>e[4]==='Thời vụ'))}</div></div><div class="card overview-line-card" style="margin-top:12px"><h3>Nhân lực theo line (bấm vào cột để xem danh sách theo line)</h3>${vstack(ovData(e=>e[6]))}</div>
+ const byTypeGroup={};oneDayOverviewRows().forEach(r=>{const k='Thời Vụ 1 ngày|'+r.group_shift;byTypeGroup[k]=(byTypeGroup[k]||0)+(Number(r.quantity)||0)});
+ const types=[...new Set([...a.map(e=>e[4]||'(trống)'),'Thời Vụ 1 ngày'])];
+ const vendorData=ovData(e=>e[5],e=>e[4]==='Thời vụ');
+ oneDayOverviewRows().forEach(r=>{const k=r.vendor||'(trống)';vendorData[k]||(vendorData[k]={w:0,a:0,r:0});vendorData[k].w+=(Number(r.quantity)||0)});
+ const odTotal=oneDayOverviewRows().reduce((n,r)=>n+(Number(r.quantity)||0),0);
+ return chk+ovCtl()+shiftKpi(a)+`<div class="cols"><div class="card"><h3>Ca làm việc × loại nhân lực</h3>${tbl(['Loại','Ca A','Ca C','HC','Tổng'],types.map(x=>{const aa=(mx[x+'|A']||0)+(byTypeGroup[x+'|A']||0),cc=(mx[x+'|C']||0)+(byTypeGroup[x+'|C']||0),hh=(mx[x+'|HC']||0)+(byTypeGroup[x+'|HC']||0);return [x,aa,cc,hh,(t[x]||0)+(byTypeGroup[x+'|A']||0)+(byTypeGroup[x+'|C']||0)+(byTypeGroup[x+'|HC']||0)]}))}${ovAtt(a)}</div>
+ <div class="card"><h3>Nhà thời vụ (vendor) hiện tại – ${tv.length+odTotal} người</h3>${hstack(vendorData)}</div></div><div class="card overview-line-card" style="margin-top:12px"><h3>Nhân lực theo line (bấm vào cột để xem danh sách theo line)</h3>${vstack(ovData(e=>e[6]))}</div>
  ${vOverviewLineDetail()}
  ${vNew()}<p class="note">Dữ liệu gốc: ${D.E.length} nhân viên từ file DS tổng, đã cộng/trừ các thay đổi thực hiện trên trang này.</p>`}
 function selectOverviewLine(k){st.ovLine=k;st.ovLineQ='';render()}
@@ -445,6 +456,36 @@ function checkinPivot(rows){
  const items=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'vi'));
  const work=rows.filter(r=>r.first_checkin_time).length,off=rows.length-work;
  return {work,off,total:rows.length,items};
+}
+async function loadOneDayWorkers(silent=false){
+ if(!['admin','editor'].includes(D.me?.role))return;
+ try{const r=await HRCloud.api('/api/one-day-workers'),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không tải được dữ liệu NV 1 ngày');ODW.rows=Array.isArray(j.rows)?j.rows:[];ODW.loaded=true;ODW.error='';if(!silent)render();}
+ catch(e){ODW.error=String(e?.message||e);ODW.loaded=false;if(!silent)render();}
+}
+function editOneDayWorker(id){const r=(ODW.rows||[]).find(x=>Number(x.id)===Number(id));if(!r)return;odForm={id:String(r.id),date:String(r.work_date||'').slice(0,10),groupShift:r.group_shift||'A',workShift:r.work_shift||'day',vendor:r.vendor||'',quantity:String(r.quantity??'')};ODW.message='';render()}
+function resetOneDayForm(){odForm={id:'',date:TD,groupShift:'A',workShift:'day',vendor:'',quantity:''};ODW.message='';render()}
+async function saveOneDayWorker(){
+ const button=$('odSave');if(ODW.busy)return;
+ const body={id:odForm.id||undefined,date:$('odDate')?.value,groupShift:$('odGroup')?.value,workShift:$('odWork')?.value,vendor:$('odVendor')?.value.trim(),quantity:Number($('odQty')?.value)};
+ odForm={id:body.id||'',date:body.date||TD,groupShift:body.groupShift||'A',workShift:body.workShift||'day',vendor:body.vendor||'',quantity:String(body.quantity??'')};if(!body.date||!body.vendor||!Number.isInteger(body.quantity)||body.quantity<1){ODW.message='Nhập đủ ngày, Vendor và số lượng nguyên lớn hơn 0.';render();return}
+ ODW.busy=true;if(button){button.disabled=true;button.textContent='Đang lưu…'}
+ try{const r=await HRCloud.api('/api/one-day-workers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không lưu được');ODW.message=body.id?'Đã cập nhật dòng NV 1 ngày.':'Đã lưu dòng NV 1 ngày.';odForm={id:'',date:TD,groupShift:'A',workShift:'day',vendor:'',quantity:''};await loadOneDayWorkers(true)}
+ catch(e){ODW.message='!'+String(e?.message||e)}finally{ODW.busy=false;render()}
+}
+async function deleteOneDayWorker(id){
+ const row=(ODW.rows||[]).find(x=>Number(x.id)===Number(id));if(!row)return;
+ if(!confirm('Xóa dòng NV 1 ngày của '+row.vendor+' · '+row.quantity+' người ngày '+fd(String(row.work_date||'').slice(0,10))+'?'))return;
+ try{const r=await HRCloud.api('/api/one-day-workers/'+encodeURIComponent(id),{method:'DELETE'}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không xóa được');ODW.message='Đã xóa dòng NV 1 ngày.';await loadOneDayWorkers(true)}
+ catch(e){ODW.message='!'+String(e?.message||e)}render()
+}
+function vOneDay(){
+ const rows=ODW.rows||[],vendors=[...new Set(rows.map(r=>String(r.vendor||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+ const form=`<div class="card"><h2>NHÂN VIÊN THỜI VỤ 1 NGÀY</h2><div class="note">Nhập tổng số người theo ngày, ca và Vendor. Dữ liệu được lưu riêng trên Supabase và tính vào Tổng quan; không tạo hồ sơ nhân viên.</div>
+ <div class="f" style="margin-top:12px"><div><label>Ngày</label><input id="odDate" type="date" value="${esc(odForm.date||TD)}"></div><div><label>Ca</label><select id="odGroup"><option value="A" ${odForm.groupShift==='A'?'selected':''}>A</option><option value="C" ${odForm.groupShift==='C'?'selected':''}>C</option><option value="HC" ${odForm.groupShift==='HC'?'selected':''}>HC</option></select></div><div><label>Ca làm việc</label><select id="odWork"><option value="day" ${odForm.workShift==='day'?'selected':''}>Ngày</option><option value="night" ${odForm.workShift==='night'?'selected':''}>Đêm</option></select></div><div><label>Loại nhân lực</label><input value="Thời Vụ 1 ngày" readonly></div><div><label>Vendor</label><input id="odVendor" list="odVendorList" maxlength="120" value="${esc(odForm.vendor)}" placeholder="Nhập hoặc chọn Vendor"><datalist id="odVendorList">${vendors.map(v=>'<option value="'+esc(v)+'">').join('')}</datalist></div><div><label>Số lượng người</label><input id="odQty" type="number" min="1" max="100000" step="1" value="${esc(odForm.quantity)}" placeholder="Ví dụ: 5"></div></div>
+ <div class="tb" style="margin-top:12px"><button id="odSave" class="b" onclick="saveOneDayWorker()">${odForm.id?'Lưu chỉnh sửa':'Lưu'}</button>${odForm.id?'<button class="b g" onclick="resetOneDayForm()">Hủy sửa</button>':''}<span class="msg ${ODW.message.startsWith('!')?'e':''}">${esc(ODW.message.replace(/^!/,'') )}</span></div></div>`;
+ if(ODW.error)return form+`<div class="card"><div class="msg e">${esc(ODW.error)}</div><button class="b g" onclick="loadOneDayWorkers()">Thử tải lại</button></div>`;
+ const table=rows.length?tbl(['Ngày','Ca','Ca làm việc','Loại nhân lực','Vendor','Số lượng','Thao tác'],rows.map(r=>[fd(String(r.work_date||'').slice(0,10)),esc(r.group_shift),r.work_shift==='night'?'Đêm':'Ngày',esc(r.labor_type),esc(r.vendor),Number(r.quantity)||0,'<button class="b g" onclick="editOneDayWorker('+Number(r.id)+')">Sửa</button> <button class="r" onclick="deleteOneDayWorker('+Number(r.id)+')">Xóa</button>'])):'<div class="note">Chưa có dữ liệu NV 1 ngày.</div>';
+ return form+`<div class="card"><div class="tb" style="justify-content:space-between"><h3>Danh sách đã nhập · ${rows.length} dòng</h3><button class="b g" onclick="loadOneDayWorkers()">Làm mới</button></div>${table}</div>`;
 }
 function vCheckin(){
  const day=st.ckDate||TD,at=st.checkins?.fetched_at?new Date(st.checkins.fetched_at).toLocaleString('vi-VN'):'';
@@ -1060,10 +1101,8 @@ function exportTabXlsx(){
   sheet('Lich su nhap',['Thời gian','Người nhập','File','Nhân viên mới','Nghỉ việc','Nghỉ ngày','Lỗi bỏ qua'],(st.imps||[]).map(i=>[i.at,i.user,i.file,i.summary?.ok?.adds||0,i.summary?.ok?.res||0,i.summary?.ok?.leaves||0,i.summary?.errors||0]));
   sheet('Nhat ky',['Thời gian','Người thực hiện','Thao tác','Chi tiết'],(st.audit||[]).map(i=>[i.at,i.user,ACTL[i.action]||i.action,i.detail]));label='Quan_tri';
  }else if(tab===11){
-  const rows=checkinRows(),pv=checkinPivot(rows);
-  sheet('Pivot cham cong',['Vendor / Loại nhân lực','Đi làm','OFF','Grand Total'],[...pv.items.map(([k,v])=>[k,v.work,v.off,v.total]),['TỔNG CỘNG',pv.work,pv.off,pv.total]]);
-  sheet('Danh sach san xuat',['Mã NV','Họ tên','Vendor / Loại','Line','Ca','Giờ vào','Trạng thái'],rows.map(r=>[r.emp_id,r.emp_name,r.vendor,r.line,r.shift,r.first_checkin_time||'',r.status]));
-  label='Cham_cong_'+(st.ckDate||TD);
+  sheet('NV 1 ngay',['Ngày','Ca','Ca làm việc','Loại nhân lực','Vendor','Số lượng'],(ODW.rows||[]).map(r=>[r.work_date,r.group_shift,r.work_shift==='night'?'Đêm':'Ngày',r.labor_type,r.vendor,r.quantity]));
+  label='NV_1_ngay';
  }else if(tab===12){
   sheet('Ghep cap vao ra',PAIR_HEADERS,(PAIRED.rows||[]).map(r=>pairedValues(r)));
   label='Ghep_cap_vao_ra';
@@ -1146,10 +1185,10 @@ async function save(ok){const b={adds:S.adds,res:S.res,restore:S.restore||[],lea
   if(!r.ok)err=(await r.json()).error||'Lỗi lưu dữ liệu'}catch(e){err='Không kết nối được máy chủ'}
  if(err){const dup=/duplicate key|employees_pkey|employees_id_key/i.test(err),message=dup?'Mã NV đã tồn tại trong dữ liệu. Hãy kiểm tra mã nhân viên rồi thử lại.':'THẤT BẠI, chưa lưu: '+err;st.msg='!'+message;S={adds:[],res:{},leaves:[]};alert(message);await load();return}
  S={adds:[],res:{},leaves:[]};st.msg=ok||'Đã lưu vào máy chủ';await load()}
-async function load(){try{const r=await HRCloud.api('/api/data');if(r.status===401){location=window.HR_CONFIG.basePath+'login.html';return}if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'HTTP '+r.status)}D=await r.json();if(!Array.isArray(D.M))D.M=[];if(Array.isArray(D.L))D.L=D.L.map(x=>{if(Array.isArray(x)&&x[7])x[7]=String(x[7]).slice(0,10);return x});$('me').textContent=D.me.name+' ('+D.me.role+')';render()}catch(e){$('sub').textContent='Lỗi tải dữ liệu từ máy chủ: '+String(e?.message||e||'Lỗi không xác định')}}
+async function load(){try{const r=await HRCloud.api('/api/data');if(r.status===401){location=window.HR_CONFIG.basePath+'login.html';return}if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'HTTP '+r.status)}D=await r.json();if(!Array.isArray(D.M))D.M=[];if(Array.isArray(D.L))D.L=D.L.map(x=>{if(Array.isArray(x)&&x[7])x[7]=String(x[7]).slice(0,10);return x});$('me').textContent=D.me.name+' ('+D.me.role+')';render();if(['admin','editor'].includes(D.me.role))await loadOneDayWorkers(true)}catch(e){$('sub').textContent='Lỗi tải dữ liệu từ máy chủ: '+String(e?.message||e||'Lỗi không xác định')}}
 function render(){if(tab===7&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===8&&D.me.role!=='admin')tab=0;if(tab===11&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===12&&!['admin','editor'].includes(D.me.role))tab=0;$('app').className=tab===0?'overview':tab===1?'employees-page':'';$('nav').innerHTML=TABS.map((t,i)=>(i===7&&!['admin','editor'].includes(D.me.role))||(i===8&&D.me.role!=='admin')||(i===11&&!['admin','editor'].includes(D.me.role))||(i===12&&!['admin','editor'].includes(D.me.role))?'':`<button class="${i===tab?'on':''}" onclick="setTab(${i})">${t}</button>`).join('');
  $('sub').textContent='Dữ liệu trực tiếp · '+emps().length+' đang làm · '+resigned().length+' đã nghỉ việc · '+(D.L||[]).length+' lượt nghỉ đã tải';
- const keep=window.scrollY;$('app').innerHTML='<div class="tb" style="justify-content:flex-end"><button class="b g" onclick="exportTabXlsx()">Xuất Excel tab này</button></div>'+[vOverview,vEmployees,vLine,vLeader,vType,vLeave,vResign,vManage,vAdmin,vTopLeave,vCalendar,vCheckin,vPairedCheckins][tab]();}
+ const keep=window.scrollY;$('app').innerHTML='<div class="tb" style="justify-content:flex-end"><button class="b g" onclick="exportTabXlsx()">Xuất Excel tab này</button></div>'+[vOverview,vEmployees,vLine,vLeader,vType,vLeave,vResign,vManage,vAdmin,vTopLeave,vCalendar,vOneDay,vPairedCheckins][tab]();}
 load();setInterval(()=>{if(!document.activeElement.matches('input,select'))load()},60000);
 </script></body></html>
 <!-- GitHub Pages redeploy trigger: overview UI update -->
