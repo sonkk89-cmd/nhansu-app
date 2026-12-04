@@ -152,7 +152,12 @@ function oneDayShiftTotal(group){return oneDayOverviewRows().filter(r=>r.group_s
 function shiftKpi(a){const c=cnt(a,e=>e[3]),gs=r=>{const g=cnt(r,e=>{const n=nz(e[9]);return n==='nam'?'Nam':n==='nu'?'Nữ':'Khác'});return `Nam ${g.Nam||0} · Nữ ${g['Nữ']||0}${g['Khác']?' · Chưa rõ '+g['Khác']:''}`},s=k=>gs(a.filter(e=>e[3]===k)),manual=oneDayOverviewRows().reduce((n,r)=>n+(Number(r.quantity)||0),0);return kpi([['Tổng nhân lực',a.length+manual,gs(a)+(manual?' · Thời vụ 1 ngày '+manual:'')],['Ca A',(c.A||0)+oneDayShiftTotal('A'),s('A')],['Ca C',(c.C||0)+oneDayShiftTotal('C'),s('C')],['Hành chính (HC)',(c.HC||0)+oneDayShiftTotal('HC'),s('HC')]])}
 const eRow=e=>[esc(e[0]),esc(e[1]),esc(e[3]),esc(e[10]||'Chưa phân ca'),esc(e[4]),esc(e[5]),esc(e[6]),esc(e[7]),esc(e[8]),fd(e[2])];
 const eH=['Mã NV','Họ tên','Ca','Ca làm việc','Loại','Vendor','Line','Chức vụ','Quản lý','Ngày vào'];
-function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)))loadCheckin(st.ckDate||TD)}
+function setEmployeeWorkShift(value){
+ st.empWorkShift=value||'';
+ st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';
+ if(['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)||st.checkins.work_shift!==st.ckWorkShift))loadCheckin(st.ckDate||TD);else render();
+}
+function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)){st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';if(!st.checkins||st.checkins.date!==(st.ckDate||TD)||st.checkins.work_shift!==st.ckWorkShift)loadCheckin(st.ckDate||TD)}}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
@@ -481,7 +486,7 @@ async function deleteOneDayWorker(id){
 function vOneDay(){
  const rows=ODW.rows||[],vendors=[...new Set(rows.map(r=>String(r.vendor||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
  const form=`<div class="card"><h2>NHÂN VIÊN THỜI VỤ 1 NGÀY</h2><div class="note">Nhập tổng số người theo ngày, ca và Vendor. Dữ liệu được lưu riêng trên Supabase và tính vào Tổng quan; không tạo hồ sơ nhân viên.</div>
- <div class="f" style="margin-top:12px"><div><label>Ngày</label><input id="odDate" type="date" value="${esc(odForm.date||TD)}"></div><div><label>Ca</label><select id="odGroup"><option value="A" ${odForm.groupShift==='A'?'selected':''}>A</option><option value="C" ${odForm.groupShift==='C'?'selected':''}>C</option><option value="HC" ${odForm.groupShift==='HC'?'selected':''}>HC</option></select></div><div><label>Ca làm việc</label><select id="odWork"><option value="day" ${odForm.workShift==='day'?'selected':''}>Ngày</option><option value="night" ${odForm.workShift==='night'?'selected':''}>Đêm</option></select></div><div><label>Loại nhân lực</label><input value="Thời Vụ 1 ngày" readonly></div><div><label>Vendor</label><input id="odVendor" list="odVendorList" maxlength="120" value="${esc(odForm.vendor)}" placeholder="Nhập hoặc chọn Vendor"><datalist id="odVendorList">${vendors.map(v=>'<option value="'+esc(v)+'">').join('')}</datalist></div><div><label>Số lượng người</label><input id="odQty" type="number" min="1" max="100000" step="1" value="${esc(odForm.quantity)}" placeholder="Ví dụ: 5"></div></div>
+ <div class="f" style="margin-top:12px"><div><label>Ngày</label><input id="odDate" type="date" value="${esc(odForm.date||TD)}"></div><div><label>Ca</label><select id="odGroup"><option value="A" ${odForm.groupShift==='A'?'selected':''}>A</option><option value="C" ${odForm.groupShift==='C'?'selected':''}>C</option><option value="HC" ${odForm.groupShift==='HC'?'selected':''}>HC</option></select></div><div><label>Ca làm việc</label><select id="odWork" onchange="odForm.workShift=this.value"><option value="day" ${odForm.workShift==='day'?'selected':''}>Ngày</option><option value="night" ${odForm.workShift==='night'?'selected':''}>Đêm</option></select></div><div><label>Loại nhân lực</label><input value="Thời Vụ 1 ngày" readonly></div><div><label>Vendor</label><input id="odVendor" list="odVendorList" maxlength="120" value="${esc(odForm.vendor)}" placeholder="Nhập hoặc chọn Vendor"><datalist id="odVendorList">${vendors.map(v=>'<option value="'+esc(v)+'">').join('')}</datalist></div><div><label>Số lượng người</label><input id="odQty" type="number" min="1" max="100000" step="1" value="${esc(odForm.quantity)}" placeholder="Ví dụ: 5"></div></div>
  <div class="tb" style="margin-top:12px"><button id="odSave" class="b" onclick="saveOneDayWorker()">${odForm.id?'Lưu chỉnh sửa':'Lưu'}</button>${odForm.id?'<button class="b g" onclick="resetOneDayForm()">Hủy sửa</button>':''}<span class="msg ${ODW.message.startsWith('!')?'e':''}">${esc(ODW.message.replace(/^!/,'') )}</span></div></div>`;
  if(ODW.error)return form+`<div class="card"><div class="msg e">${esc(ODW.error)}</div><button class="b g" onclick="loadOneDayWorkers()">Thử tải lại</button></div>`;
  const table=rows.length?tbl(['Ngày','Ca','Ca làm việc','Loại nhân lực','Vendor','Số lượng','Thao tác'],rows.map(r=>[fd(String(r.work_date||'').slice(0,10)),esc(r.group_shift),r.work_shift==='night'?'Đêm':'Ngày',esc(r.labor_type),esc(r.vendor),Number(r.quantity)||0,'<button class="b g" onclick="editOneDayWorker('+Number(r.id)+')">Sửa</button> <button class="r" onclick="deleteOneDayWorker('+Number(r.id)+')">Xóa</button>'])):'<div class="note">Chưa có dữ liệu NV 1 ngày.</div>';
@@ -638,16 +643,17 @@ function clearEmployeeFilters(){
  st.empJoinDate='';
  st.empCheckinLine='';
  st.empWorkShift='';
+ st.ckWorkShift='day';
  st.eq='';
- render();
+ loadCheckin(st.ckDate||TD);
 }
 window.clearEmployeeFilters=clearEmployeeFilters;
 function empShiftFilters(){
  const items=[['A','Ca A'],['C','Ca C'],['HC','HC']];
- return '<div class="tb"><span class="k">Hiển thị ca:</span>'+items.map(([k,l])=>'<label class="card" style="margin:0;padding:7px 12px;cursor:pointer;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(st.sh.includes(k)?'checked':'')+' onchange="tg(\''+k+'\')">'+l+'</label>').join('')+'<span class="k" style="margin-left:8px">Ca làm việc:</span><select onchange="go(\'wsh\',this.value)"><option value="">Tất cả</option><option value="Ca ngày" '+(st.wsh==='Ca ngày'?'selected':'')+'>Ca ngày</option><option value="Ca đêm" '+(st.wsh==='Ca đêm'?'selected':'')+'>Ca đêm</option></select></div>';
+ return '<div class="tb"><span class="k">Hiển thị ca:</span>'+items.map(([k,l])=>'<label class="card" style="margin:0;padding:7px 12px;cursor:pointer;display:flex;gap:6px;align-items:center"><input type="checkbox" '+(st.sh.includes(k)?'checked':'')+' onchange="tg(\''+k+'\')">'+l+'</label>').join('')+'<span class="k" style="margin-left:8px">Ca làm việc:</span><select onchange="setEmployeeWorkShift(this.value)"><option value="" '+(!st.empWorkShift?'selected':'')+'>Tất cả</option><option value="Ca ngày" '+(st.empWorkShift==='Ca ngày'?'selected':'')+'>Ca ngày</option><option value="Ca đêm" '+(st.empWorkShift==='Ca đêm'?'selected':'')+'>Ca đêm</option></select></div>';
 }
 function vEmployees(){
- const all=emps().filter(e=>sf(e[3])&&wf(e)).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'vi'));
+ const all=emps().filter(e=>sf(e[3])&&(!st.empWorkShift||String(e?.[13]??e?.[10]??'')===st.empWorkShift)).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'vi'));
  const canEdit=['admin','editor'].includes(D.me.role),checkins=st.checkins?.date===(st.ckDate||TD)?st.checkins:null;
  const deptById=new Map((checkins?.rows||[]).map(r=>[String(r.emp_id||'').trim(),String(r.department||'').trim()]));
  const identityById=new Map(identityCards.map(x=>[String(x.employee_code),String(x.identity_card||'')]));
