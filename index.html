@@ -98,7 +98,7 @@ const PAIR_COLUMNS=[
  {head:'Ra',keys:['ra','out','out time','out_time','outtime','check out','checkout','check_out','check out time','checkouttime','last checkout time','lastcheckouttime','time out','timeout','end time','endtime']}
 ];
 const PAIR_HEADERS=PAIR_COLUMNS.map(c=>c.head);
-let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'excel',groups:['A','C','HC'],workShift:'',search:'',searchTimer:null,searchComposing:false};
+let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'excel',groups:['A','C','HC'],workShift:'',search:'',searchTimer:null,searchComposing:false,newcomersOpen:false,newcomerExportRows:[]};
 let identityCards=[],identityCardsLoaded=false,identitySyncBusy=false;
 async function loadIdentityCards(){
  if(!['admin','editor'].includes(D.me.role))return;
@@ -501,6 +501,7 @@ function importPairedExcel(input){
 function setPairedDate(which,value){PAIRED[which]=value;render()}
 function togglePairedGroup(value){const i=PAIRED.groups.indexOf(value);i<0?PAIRED.groups.push(value):PAIRED.groups.splice(i,1);render()}
 function setPairedWorkShift(value){PAIRED.workShift=value;render()}
+function exportPairedNewcomers(){if(!window.XLSX){alert('Không tải được bộ xuất Excel.');return}const data=[['Mã NV','Họ và tên','Bộ phận','Các lượt ghép cặp có giờ vào'],...(PAIRED.newcomerExportRows||[]).map(x=>[x.id,x.name,x.department,x.entries.join(' | ')])],wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'Nguoi moi Production P');XLSX.writeFile(wb,'Nguoi_moi_Production_P_'+(PAIRED.from||'')+'_'+(PAIRED.to||'')+'.xlsx')}
 function setPairedSearch(value){
  PAIRED.search=value;clearTimeout(PAIRED.searchTimer);if(PAIRED.searchComposing)return;
  const input=$('pairName'),cursor=input?.selectionStart;
@@ -520,10 +521,21 @@ function vPairedCheckins(){
  const pairedWorkShift=value=>{const v=norm(value);if(v.includes('ca dem')||v.includes('night'))return 'night';if(v.includes('ca ngay')||v.includes('hanh chinh')||v.includes('day'))return 'day';return ''};
  const normalizeSearch=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
  const search=normalizeSearch(PAIRED.search);
- const shown=allRows.map(row=>({row,values:pairedValues(row)})).filter(item=>inRange(item.values[3])&&(!search||normalizeSearch(item.values[1]).includes(search)||normalizeSearch(item.values[0]).includes(search)));
+ const datedRows=allRows.map(row=>({row,values:pairedValues(row)})).filter(item=>inRange(item.values[3]));
+ const shown=datedRows.filter(item=>!search||normalizeSearch(item.values[1]).includes(search)||normalizeSearch(item.values[0]).includes(search));
  const employeesById=new Map((D.E||[]).map(e=>[String(e[0]||'').trim().toLocaleUpperCase(),e]));
  const summaryGroups={};
  const workedIds=new Set(shown.filter(({values})=>String(values[5]||'').trim()).filter(({values})=>{if(!PAIRED.workShift)return true;const employee=employeesById.get(String(values[0]||'').trim().toLocaleUpperCase());return employee&&pairedWorkShift(values[4])===PAIRED.workShift&&pairedWorkShift(employee[10])===PAIRED.workShift}).map(({values})=>String(values[0]||'').trim().toLocaleUpperCase()).filter(Boolean));
+ const newProductionPeople=new Map();
+ datedRows.forEach(({values})=>{
+  const id=String(values[0]||'').trim().toLocaleUpperCase(),name=normalizeSearch(values[1]);
+  if(normalizeSearch(values[2])!=='production p'||!String(values[5]||'').trim()||(id&&employeesById.has(id))||(!id&&!name)||(PAIRED.workShift&&pairedWorkShift(values[4])!==PAIRED.workShift))return;
+  const key=id||'NAME:'+name,person=newProductionPeople.get(key)||{id:String(values[0]||'').trim(),name:String(values[1]||'').trim(),department:String(values[2]||'').trim(),entries:[]};
+  const entry=[String(values[3]||'').trim(),String(values[4]||'').trim(),'Vào '+String(values[5]||'').trim(),String(values[6]||'').trim()?'Ra '+String(values[6]).trim():''].filter(Boolean).join(' · ');
+  if(!person.entries.includes(entry))person.entries.push(entry);
+  newProductionPeople.set(key,person);
+ });
+ const newProductionPCount=newProductionPeople.size;PAIRED.newcomerExportRows=[...newProductionPeople.values()];
  const roster=[...employeesById.values()].filter(employee=>PAIRED.groups.includes(String(employee[3]||'').trim().toUpperCase())&&(!PAIRED.workShift||(PAIRED.workShift==='day'?norm(employee[10])==='ca ngay'||norm(employee[10])==='day':norm(employee[10])==='ca dem'||norm(employee[10])==='night'))&&(!search||normalizeSearch(employee[0]+' '+employee[1]).includes(search)));
  roster.forEach(employee=>{
   const vendor=String(employee[5]||'').trim(),employeeType=String(employee[4]||'').trim();
@@ -534,10 +546,13 @@ function vPairedCheckins(){
  });
  const totals=Object.values(summaryGroups).reduce((a,x)=>({work:a.work+x.work,off:a.off+x.off,total:a.total+x.total}),{work:0,off:0,total:0});
  const summaryRows=Object.entries(summaryGroups).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'vi')).map(([group,x])=>[esc(group),'<b class="checkin-work">'+x.work+'</b>','<b class="checkin-off">'+x.off+'</b>','<b>'+x.total+'</b>']);
- if(summaryRows.length)summaryRows.push(['<b>TỔNG CỘNG</b>','<b class="checkin-work">'+totals.work+'</b>','<b class="checkin-off">'+totals.off+'</b>','<b>'+totals.total+'</b>']);
- const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Từ danh sách nhân lực · '+esc(PAIRED.workShift==='day'?'Ca ngày':PAIRED.workShift==='night'?'Ca đêm':'Tất cả ca')+' · '+esc(PAIRED.from)+' đến '+esc(PAIRED.to)+'</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','Nghỉ','Tổng nhân viên'],summaryRows)+'</div>';
+ const newcomerToggle='<label style="display:inline-flex;gap:7px;align-items:center;cursor:pointer;color:var(--tx)"><input type="checkbox" style="width:16px;height:16px;padding:0;margin:0;accent-color:var(--pr)" '+(PAIRED.newcomersOpen?'checked':'')+' onchange="PAIRED.newcomersOpen=this.checked;render()"><b>Người mới · Production P (ngoài DS nhân lực)</b></label>';
+ summaryRows.push([newcomerToggle,'<b class="checkin-work">'+newProductionPCount+'</b>','<b class="checkin-off">0</b>','<b>'+newProductionPCount+'</b>']);
+ summaryRows.push(['<b>TỔNG CỘNG</b>','<b class="checkin-work">'+(totals.work+newProductionPCount)+'</b>','<b class="checkin-off">'+totals.off+'</b>','<b>'+(totals.total+newProductionPCount)+'</b>']);
+ const summary='<div class="card checkin-pivot-card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Tổng hợp theo Vendor / loại nhân lực</h3><div class="note">Từ danh sách nhân lực · '+esc(PAIRED.workShift==='day'?'Ca ngày':PAIRED.workShift==='night'?'Ca đêm':'Tất cả ca')+' · '+esc(PAIRED.from)+' đến '+esc(PAIRED.to)+' · Dòng người mới đếm mã NV duy nhất, có giờ vào, thuộc Production P và chưa có trong DS</div></div></div>'+tbl(['Vendor / Loại nhân lực','Đi làm','Nghỉ','Tổng nhân viên'],summaryRows)+'</div>';
+ const newcomerDetail=PAIRED.newcomersOpen?'<div class="card"><div class="tb" style="justify-content:space-between"><div><h3 style="margin:0">Danh sách người mới Production P · '+newProductionPCount+' người</h3><div class="note">Mỗi mã NV một dòng; các lượt có giờ vào được liệt kê cùng nhau.</div></div><button class="b g" type="button" onclick="exportPairedNewcomers()">Xuất Excel</button></div>'+tbl(['Mã NV','Họ tên','Bộ phận','Các lượt ghép cặp có giờ vào'],PAIRED.newcomerExportRows.map(x=>[esc(x.id),esc(x.name),esc(x.department),esc(x.entries.join(' | '))]))+'</div>':'';
  const count='<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+shown.length.toLocaleString('vi-VN')+'</b> dòng trong Excel theo khoảng ngày'+(PAIRED.source==='excel'?' · Chỉ tổng hợp, chưa lưu':'')+(PAIRED.uploadError?'<div class="msg e">'+esc(PAIRED.uploadError)+'</div>':'')+'</div><input id="pairName" type="search" placeholder="Tìm theo tên hoặc mã nhân viên" aria-label="Tìm theo tên hoặc mã nhân viên" value="'+esc(PAIRED.search||'')+'" style="width:min(100%,460px)" oninput="setPairedSearch(this.value)" oncompositionstart="PAIRED.searchComposing=true;clearTimeout(PAIRED.searchTimer)" oncompositionend="PAIRED.searchComposing=false;setPairedSearch(this.value)"></div>';
- return head+summary+count+tbl(PAIR_HEADERS,shown.map(item=>item.values.map(esc)));
+ return head+summary+newcomerDetail+count+tbl(PAIR_HEADERS,shown.map(item=>item.values.map(esc)));
 }
 function vResign(){
  const all=resigned().filter(x=>sf(x[3])&&x[7]);
