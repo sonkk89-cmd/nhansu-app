@@ -284,6 +284,90 @@ Deno.serve(async req => {
       return reply({ ok: true, token: data.session.access_token, user: profile }, 200, origin);
     }
     const user = await currentUser(req);
+    // Production bridge: authenticate with Supabase, enforce SX permissions,
+    // then forward only allowlisted actions to the existing Apps Script.
+    if (method === "POST" && route === "/api/production/verify") {
+      return reply({ ok: true, me: user }, 200, origin);
+    }
+    if (method === "POST" && route.startsWith("/api/production/")) {
+      const action = decodeURIComponent(route.slice("/api/production/".length));
+      const readActions = new Set(["getInit", "getOutput", "getNhanLuc", "getTargets", "getHandover"]);
+      const writeActions = new Set(["saveOutput", "saveTargets", "saveNhanLuc", "removeNhanLuc", "saveHandover"]);
+      if (!readActions.has(action) && !writeActions.has(action)) return fail("Không tìm thấy chức năng sản xuất", 404, origin);
+      const { data: sxProfile, error: sxError } = await admin.from("hr_users")
+        .select("sx_view,sx_input,sx_full,role").eq("id", user.id).maybeSingle();
+      if (sxError) throw sxError;
+      if (!sxProfile) return fail("Không tìm thấy quyền sản xuất của tài khoản", 403, origin);
+      const canView = sxProfile.role === "admin" || sxProfile.sx_full === true || sxProfile.sx_view === true;
+      const canInput = sxProfile.role === "admin" || sxProfile.sx_full === true || sxProfile.sx_input === true;
+      if (readActions.has(action) && !canView) return fail("Tài khoản chưa được cấp quyền xem sản xuất", 403, origin);
+      if (writeActions.has(action) && !canInput) return fail("Tài khoản chưa được cấp quyền nhập liệu sản xuất", 403, origin);
+      const body = await req.json().catch(() => ({}));
+      const args = Array.isArray(body.args) ? body.args : [];
+      const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!token) return fail("Chưa đăng nhập", 401, origin);
+      const gasUrl = "https://script.google.com/macros/s/AKfycbza8ZlQlyTrq3_0eN746sfflzP1LlkOodJCu37qwn5N420ixuSt2aZf3_l5VfU8478jgw/exec";
+      let gasResponse: Response;
+      try {
+        gasResponse = await fetch(gasUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, args, token }),
+          redirect: "follow",
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch {
+        return fail("Không kết nối được Google Apps Script. Hãy kiểm tra bản triển khai Web App.", 502, origin);
+      }
+      const gasText = await gasResponse.text().catch(() => "");
+      let gasPayload: any = null;
+      try { gasPayload = gasText ? JSON.parse(gasText) : null; } catch { gasPayload = null; }
+      if (!gasResponse.ok) {
+        const contentType = gasResponse.headers.get("content-type") || "";
+        let finalHost = "không xác định";
+        try { finalHost = new URL(gasResponse.url).host; } catch { /* keep fallback */ }
+        let detail = String(gasPayload?.error || "").trim();
+        if (!detail && gasText) {
+          const titleMatch = gasText.match(new RegExp("<title[^>]*>([\\s\\S]*?)</title>", "i"));
+          const title = titleMatch?.[1]?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\\s+/g, " ").trim() || "";
+          const bodyMatch = gasText.match(new RegExp("<body[^>]*>([\\s\\S]*?)</body>", "i"));
+          const body = bodyMatch?.[1] || gasText;
+          const readable = body.replace(new RegExp("<(script|style)[^>]*>[\\s\\S]*?</\\1>", "gi"), " ").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"' ).replace(/\\s+/g, " ").trim().slice(0, 360);
+          detail = [title, readable].filter(Boolean).join(" — ");
+        }
+        if (!detail) detail = gasText ? gasText.slice(0, 300).replace(/\\s+/g, " ") : "Phản hồi rỗng";
+        return reply({
+          ok: false,
+          error: "Google Apps Script trả HTTP " + gasResponse.status + " từ " + finalHost + ": " + detail + " (Content-Type: " + (contentType || "không có") + ")",
+          status: gasResponse.status, contentType, finalUrl: gasResponse.url || ""
+        }, 200, origin);
+      }
+      if (!gasPayload || gasPayload.ok !== true) {
+        let detail = String(gasPayload?.error || "").trim();
+        const contentType = gasResponse.headers.get("content-type") || "";
+        if (!detail && gasText) {
+          if (/html/i.test(contentType) || /^\\s*<!doctype html|^\\s*<html/i.test(gasText)) {
+            const titleMatch = gasText.match(new RegExp("<title[^>]*>([\\\\s\\\\S]*?)</title>", "i"));
+            const bodyMatch = gasText.match(new RegExp("<body[^>]*>([\\\\s\\\\S]*?)</body>", "i"));
+            const title = titleMatch?.[1] || "";
+            const htmlBody = bodyMatch?.[1] || gasText;
+            const readable = htmlBody
+              .replace(new RegExp("<(script|style)[^>]*>[\\\\s\\\\S]*?</(script|style)>", "gi"), " ")
+              .replace(new RegExp("<[^>]*>", "g"), " ")
+              .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+              .replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'")
+              .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+              .replace(/\\\\s+/g, " ").trim().slice(0, 900);
+            detail = [title.replace(new RegExp("<[^>]*>", "g"), " ").trim(), readable].filter(Boolean).join(" — ");
+          } else {
+            detail = gasText.slice(0, 900).replace(/\\\\s+/g, " ");
+          }
+        }
+        if (!detail) detail = "Phản hồi rỗng hoặc không phải JSON";
+        return reply({ ok: false, error: "Google Apps Script: " + detail, status: gasPayload?.status || 502, contentType }, 200, origin);
+      }
+      return reply({ ok: true, data: gasPayload.data }, 200, origin);
+    }
     if (method === "POST" && route === "/api/account/change-password") {
       const body = await req.json().catch(() => ({}));
       const currentPassword = String(body.currentPassword ?? "");
@@ -313,7 +397,7 @@ Deno.serve(async req => {
     }
     if (route === "/api/erp/identity-cards" && method === "GET") {
       requireRole(user, ["admin", "editor"]);
-      const { data, error } = await admin.schema("private").from("employee_identity_cards")
+      const { data, error } = await admin.schema("public").from("employee_identity_cards")
         .select("employee_code,identity_card,erp_updated_at,synced_at")
         .order("employee_code", { ascending: true });
       if (error) throw error;
@@ -323,7 +407,9 @@ Deno.serve(async req => {
       requireRole(user, ["admin"]);
       const authorization = (Deno.env.get("ERP_API_AUTHORIZATION") || "").trim();
       if (!authorization) return fail("Chưa cấu hình ERP_API_AUTHORIZATION trên Edge Function hr-api", 503, origin);
-      const authHeader = /^Bearer\s/i.test(authorization) ? authorization : `Bearer ${authorization}`;
+      const bearerToken = authorization.replace(/^(?:Authorization:\s*)?(?:Bearer\s+)+/i, "").trim();
+      if (!bearerToken) return fail("ERP_ATTENDANCE_AUTHORIZATION không hợp lệ", 503, origin);
+      const authHeader = "Bearer " + bearerToken;
       const pageSize = 100;
       const allRows: any[] = [];
       let totalRows = 0;
@@ -389,7 +475,7 @@ Deno.serve(async req => {
       for (const row of mapped) unique.set(row.employee_code, row);
       const records = [...unique.values()];
       if (records.length) {
-        const { error } = await admin.schema("private").from("employee_identity_cards")
+        const { error } = await admin.schema("public").from("employee_identity_cards")
           .upsert(records, { onConflict: "employee_code" });
         if (error) throw error;
       }
@@ -601,6 +687,143 @@ Deno.serve(async req => {
       if (!["day", "night"].includes(requestedWorkShift)) return fail("Ca làm việc không hợp lệ (day/night)", 400, origin);
       const report = await fetchLiveCheckins(requestedDate, employeeIds, requestedWorkShift);
       return reply(report, 200, origin);
+    }
+    if (route === "/api/one-day-workers" && method === "GET") {
+      requireRole(user, ["admin", "editor"]);
+      const { data, error } = await admin.from("one_day_workers")
+        .select("id,work_date,group_shift,work_shift,labor_type,vendor,quantity,created_by,updated_by,created_at,updated_at")
+        .order("work_date", { ascending: false }).order("id", { ascending: false }).limit(5000);
+      if (error) throw error;
+      return reply({ rows: data || [] }, 200, origin);
+    }
+    if (route === "/api/one-day-workers" && method === "POST") {
+      requireRole(user, ["admin", "editor"]);
+      const body = await req.json().catch(() => ({}));
+      const id = body.id == null || body.id === "" ? null : Number(body.id);
+      const workDate = dateValue(body.date);
+      const groupShift = ["A", "C", "HC"].find((x) => x === String(body.groupShift || "").trim());
+      const workShift = ["day", "night"].find((x) => x === String(body.workShift || "").trim());
+      const vendor = String(body.vendor || "").trim();
+      const quantity = Number(body.quantity);
+      if (id !== null && (!Number.isSafeInteger(id) || id < 1)) return fail("Mã dòng không hợp lệ", 400, origin);
+      if (!workDate) return fail("Chọn ngày hợp lệ", 400, origin);
+      if (!groupShift) return fail("Chọn ca A, C hoặc HC", 400, origin);
+      if (!workShift) return fail("Chọn Ca ngày hoặc Ca đêm", 400, origin);
+      if (!vendor || vendor.length > 120) return fail("Nhập Vendor từ 1 đến 120 ký tự", 400, origin);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) return fail("Số lượng phải là số nguyên từ 1 đến 100000", 400, origin);
+      const values = {
+        work_date: workDate, group_shift: groupShift, work_shift: workShift,
+        labor_type: "Thời Vụ 1 ngày", vendor, quantity,
+        updated_by: user.username, updated_at: new Date().toISOString(),
+      };
+      if (id !== null) {
+        const { data, error } = await admin.from("one_day_workers").update(values).eq("id", id)
+          .select("id,work_date,group_shift,work_shift,labor_type,vendor,quantity,created_by,updated_by,created_at,updated_at").maybeSingle();
+        if (error) throw error;
+        if (!data) return fail("Không tìm thấy dòng cần sửa", 404, origin);
+        await audit(user.username, "one_day_worker_update", workDate + " · " + groupShift + " · " + vendor + " · " + quantity);
+        return reply({ row: data }, 200, origin);
+      }
+      const { data, error } = await admin.from("one_day_workers").insert({ ...values, created_by: user.username })
+        .select("id,work_date,group_shift,work_shift,labor_type,vendor,quantity,created_by,updated_by,created_at,updated_at").single();
+      if (error) throw error;
+      await audit(user.username, "one_day_worker_create", workDate + " · " + groupShift + " · " + vendor + " · " + quantity);
+      return reply({ row: data }, 201, origin);
+    }
+    const oneDayDelete = route.match(/^\/api\/one-day-workers\/([0-9]+)$/);
+    if (oneDayDelete && method === "DELETE") {
+      requireRole(user, ["admin", "editor"]);
+      const id = Number(oneDayDelete[1]);
+      if (!Number.isSafeInteger(id) || id < 1) return fail("Mã dòng không hợp lệ", 400, origin);
+      const { data, error } = await admin.from("one_day_workers").delete().eq("id", id)
+        .select("work_date,group_shift,work_shift,vendor,quantity").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("Không tìm thấy dòng cần xóa", 404, origin);
+      await audit(user.username, "one_day_worker_delete", data.work_date + " · " + data.group_shift + " · " + data.vendor + " · " + data.quantity);
+      return reply({ ok: true }, 200, origin);
+    }
+    if (method === "POST" && route === "/api/checkins/paired") {
+      requireRole(user, ["admin", "editor"]);
+      const body = await req.json().catch(() => ({}));
+      const start = dateValue(body.start);
+      const end = dateValue(body.end);
+      if (!start || !end) return fail("Chọn ngày bắt đầu và kết thúc hợp lệ (YYYY-MM-DD)", 400, origin);
+      if (start > end) return fail("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc", 400, origin);
+      const authorization = (Deno.env.get("ERP_ATTENDANCE_AUTHORIZATION") || "").trim();
+      if (!authorization) return fail("Chưa cấu hình ERP_ATTENDANCE_AUTHORIZATION cho API chấm công", 503, origin);
+      const bearerToken = authorization.replace(/^(?:Authorization:\s*)?(?:Bearer\s+)+/i, "").trim();
+      if (!bearerToken) return fail("ERP_ATTENDANCE_AUTHORIZATION không hợp lệ", 503, origin);
+      const authHeader = `Bearer ${bearerToken}`;
+      const payload = {
+        ExecuteUrl: "EXECUTETABLE/STOREDNAME/SQLPARAMS",
+        sql: "",
+        strConnection: "",
+        storedName: "HR_spGetDataCheckinCheckout",
+        filterString: null,
+        sqlParams: [
+          { ParamName: "Start", ParamValue: start },
+          { ParamName: "End", ParamValue: end },
+          { ParamName: "EmpId", ParamValue: "" },
+          { ParamName: "ExportExcel", ParamValue: "true" }
+        ]
+      };
+      let erpResponse: Response;
+      try {
+        erpResponse = await fetch("https://api.il-sungtech.com/SqlProvider", {
+          method: "POST",
+          headers: { "Authorization": authHeader, "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30000)
+        });
+      } catch {
+        throw Object.assign(new Error("Không kết nối được API chấm công ERP"), { status: 502 });
+      }
+      if (!erpResponse.ok) {
+        let errorHint = "";
+        try {
+          const raw = (await erpResponse.text()).slice(0, 4000);
+          let parsed: any = null;
+          try { parsed = JSON.parse(raw); } catch { /* ERP may return plain text or HTML */ }
+          const candidates = [parsed?.message, parsed?.error, parsed?.detail, parsed?.title, parsed?.errors, raw];
+          const candidate = candidates.find((value: any) => typeof value === "string" && value.trim())
+            ?? candidates.find((value: any) => Array.isArray(value) && value.some((item: any) => typeof item === "string"));
+          const hint = Array.isArray(candidate) ? candidate.filter((item: any) => typeof item === "string").join("; ") : String(candidate || "");
+          errorHint = hint.replace(/<[^>]*>/g, " ").replace(/Bearer\s+[^\s,;]+/gi, "Bearer [đã ẩn]")
+            .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[token đã ẩn]")
+            .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL đã ẩn]")
+            .replace(/\b[A-Za-z0-9_-]{120,}\b/g, "[chuỗi dài đã ẩn]")
+            .replace(/\b\d{6,}\b/g, "[mã đã ẩn]").replace(/\s+/g, " ").trim().slice(0, 240);
+        } catch { /* do not expose raw upstream response */ }
+        const suffix = errorHint ? ": " + errorHint : "";
+        throw Object.assign(new Error("ERP trả về HTTP " + erpResponse.status + suffix), { status: 502 });
+      }
+      let result: any;
+      try { result = await erpResponse.json(); }
+      catch { throw Object.assign(new Error("ERP không trả phản hồi JSON"), { status: 502 }); }
+      if (result?.success !== true) throw Object.assign(new Error("ERP không trả dữ liệu chấm công thành công"), { status: 502 });
+      const fileLink = typeof result.message === "string" ? result.message.trim() : "";
+      if (!fileLink) throw Object.assign(new Error("ERP chưa trả đường dẫn file Excel ghép cặp"), { status: 502 });
+      let fileUrl: URL;
+      try { fileUrl = new URL(fileLink, "https://api.il-sungtech.com"); }
+      catch { throw Object.assign(new Error("Đường dẫn file Excel ERP không hợp lệ"), { status: 502 }); }
+      if (fileUrl.protocol !== "https:" || fileUrl.hostname !== "api.il-sungtech.com" || !fileUrl.pathname.startsWith("/Upload/Temporary/")) {
+        throw Object.assign(new Error("ERP trả đường dẫn file Excel ngoài phạm vi cho phép"), { status: 502 });
+      }
+      let excelResponse: Response;
+      try { excelResponse = await fetch(fileUrl, { signal: AbortSignal.timeout(30000) }); }
+      catch { throw Object.assign(new Error("Không tải được file Excel ghép cặp từ ERP"), { status: 502 }); }
+      if (!excelResponse.ok) throw Object.assign(new Error("ERP không tải được file Excel (HTTP " + excelResponse.status + ")"), { status: 502 });
+      const contentLength = Number(excelResponse.headers.get("content-length") || 0);
+      if (contentLength > 8 * 1024 * 1024) throw Object.assign(new Error("File Excel ERP vượt giới hạn 8 MB"), { status: 502 });
+      const excelBytes = new Uint8Array(await excelResponse.arrayBuffer());
+      if (excelBytes.byteLength > 8 * 1024 * 1024) throw Object.assign(new Error("File Excel ERP vượt giới hạn 8 MB"), { status: 502 });
+      let binary = "";
+      for (let offset = 0; offset < excelBytes.length; offset += 8192) {
+        binary += String.fromCharCode(...excelBytes.subarray(offset, offset + 8192));
+      }
+      const fileBase64 = btoa(binary);
+      const reportedTotal = Number(result.totalRows ?? result.rowAffected);
+      return reply({ start, end, fileBase64, reported_total: Number.isFinite(reportedTotal) && reportedTotal >= 0 ? reportedTotal : null, fetched_at: new Date().toISOString() }, 200, origin);
     }
     if (method === "DELETE" && route.startsWith("/api/employees/")) {
       requireRole(user, ["admin"]);
