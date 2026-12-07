@@ -87,20 +87,33 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
 .org-editor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}
 .org-editor label{font-size:11px;font-weight:700;color:var(--mu);display:grid;gap:4px}
 .org-editor input,.org-editor select{width:100%}
-.org-tree{display:grid;gap:10px}
-.org-node{position:relative;background:#fff;border:1px solid #d8e3ef;border-left:4px solid #3478b9;border-radius:10px;padding:10px 12px;box-shadow:0 2px 8px rgba(24,55,91,.05);min-width:0}
-.org-node-top{display:flex;align-items:center;gap:9px}
-.org-avatar{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:#e8f0fa;color:#1e50a2;font-weight:800}
-.org-node-name{font-weight:750;font-size:13px;overflow-wrap:anywhere}
-.org-node-meta{font-size:11px;color:var(--mu)}
-.org-node-children{margin:8px 0 0 18px;padding-left:12px;border-left:2px solid #dce7f3;display:grid;gap:7px}
-.org-node.depth-0{border-left-color:#1e50a2}
-.org-node.depth-1{border-left-color:#4b89c8}
-.org-node.depth-2{border-left-color:#7da6d2}
-.org-node.depth-3{border-left-color:#a9bfd9}
+.org-tree{overflow:auto hidden;padding:26px 18px 30px;background:#fff;border:1px solid var(--bd);border-radius:12px;min-height:180px}
+.org-tree-root,.org-tree ul{display:flex;justify-content:center;position:relative;list-style:none;margin:0;padding:20px 0 0;gap:10px;width:max-content;min-width:100%}
+.org-tree-root{padding-top:0}
+.org-tree li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px 5px 0;flex:0 0 auto}
+.org-tree-root>li{padding-top:0}
+.org-tree li::before,.org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:20px;border-top:1.5px solid #91a8bd}
+.org-tree li::after{right:auto;left:50%;border-left:1.5px solid #91a8bd}
+.org-tree li:only-child::before,.org-tree li:only-child::after{display:none}
+.org-tree li:only-child{padding-top:0}
+.org-tree li:first-child::before,.org-tree li:last-child::after{border:0}
+.org-tree li:last-child::before{border-right:1.5px solid #91a8bd;border-radius:0 5px 0 0}
+.org-tree li:first-child::after{border-radius:5px 0 0 0}
+.org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:20px;border-left:1.5px solid #91a8bd}
+.org-tree-root>li::before,.org-tree-root>li::after{display:none}
+.org-node{position:relative;display:flex;align-items:center;gap:7px;width:158px;min-height:52px;padding:6px 8px;background:#285b91;color:#fff;border:1px solid #1d4d80;border-radius:3px;box-shadow:0 2px 5px rgba(20,48,78,.16);text-align:left}
+.org-node.depth-0{background:#214f80;border-color:#173f6a}
+.org-node.depth-1{background:#2d639b}
+.org-node.depth-2{background:#376fa7}
+.org-node.depth-3{background:#477eaf}
+.org-avatar{width:34px;height:38px;flex:none;border-radius:2px;display:grid;place-items:center;background:#e8f0fa;color:#1e50a2;font-weight:800;font-size:14px;border:1px solid rgba(255,255,255,.65)}
+.org-node-copy{min-width:0;display:grid;gap:3px}
+.org-node-name{font-weight:750;font-size:11px;line-height:1.2;overflow-wrap:anywhere;color:#fff}
+.org-node-meta{font-size:9px;line-height:1.2;color:#e4eef8;overflow-wrap:anywhere}
+.org-node-count{position:absolute;right:3px;top:-8px;border-radius:9px;background:#f0a44b;color:#fff;font-size:9px;padding:2px 5px}
 .org-empty{padding:22px;text-align:center;border:1px dashed var(--bd);border-radius:10px;color:var(--mu);background:#fff}
-@media(max-width:760px){.org-editor{grid-template-columns:1fr 1fr}.org-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.org-stat{padding:8px}.org-stat b{font-size:18px}.org-toolbar input,.org-toolbar select{min-width:130px;flex:1}}
-@media(max-width:420px){.org-editor{grid-template-columns:1fr}.org-node-children{margin-left:8px;padding-left:8px}}
+@media(max-width:760px){.org-editor{grid-template-columns:1fr 1fr}.org-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.org-stat{padding:8px}.org-stat b{font-size:18px}.org-toolbar input,.org-toolbar select{min-width:130px;flex:1}.org-tree{padding:20px 12px}}
+@media(max-width:420px){.org-editor{grid-template-columns:1fr}.org-node{width:145px}}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
@@ -1212,7 +1225,7 @@ function orgNodeHtml(e,children,depth=0,seen=new Set()){
  if(seen.has(id))return '';
  const next=new Set(seen);next.add(id);
  const kids=children.get(id)||[];
- return '<div class="org-node depth-'+Math.min(depth,3)+'"><div class="org-node-top"><div class="org-avatar">'+esc(name.trim().split(/\s+/).slice(-1)[0].slice(0,1).toUpperCase())+'</div><div style="min-width:0;flex:1"><div class="org-node-name">'+esc(name)+'</div><div class="org-node-meta">'+esc(title)+' · '+esc(unit)+' · '+esc(id)+'</div></div>'+(kids.length?'<span class="tag">'+kids.length+' trực thuộc</span>':'')+'</div>'+(kids.length?'<div class="org-node-children">'+kids.map(k=>orgNodeHtml(k,children,depth+1,next)).join('')+'</div>':'')+'</div>';
+ return '<li><div class="org-node depth-'+Math.min(depth,3)+'"><div class="org-avatar">'+esc(name.trim().split(/\\s+/).slice(-1)[0].slice(0,1).toUpperCase())+'</div><div class="org-node-copy"><div class="org-node-name">'+esc(name)+'</div><div class="org-node-meta">'+esc(title)+' · '+esc(unit)+'<br>'+esc(id)+'</div></div>'+(kids.length?'<span class="org-node-count">'+kids.length+'</span>':'')+'</div>'+(kids.length?'<ul>'+kids.map(k=>orgNodeHtml(k,children,depth+1,next)).join('')+'</ul>':'')+'</li>';
 }
 function vOrgChart(){
  const employees=orgEmployees(),q=nz(st.orgSearch||''),units=[...new Set(employees.map(e=>orgAssignment(e[0]).department||e[6]||'Chưa phân bộ phận'))].sort((a,b)=>a.localeCompare(b,'vi'));
@@ -1229,7 +1242,7 @@ function vOrgChart(){
  '<div class="org-stats"><div class="org-stat"><span class="k">Nhân viên đang làm</span><b>'+employees.length+'</b></div><div class="org-stat"><span class="k">Đã thiết lập sơ đồ</span><b>'+assigned+'</b></div><div class="org-stat"><span class="k">Chưa thiết lập</span><b>'+(employees.length-assigned)+'</b></div></div>'+
  (D.me.role==='admin'?'<div class="card"><div class="tb" style="justify-content:space-between"><h3 style="margin:0">Thiết lập quan hệ quản lý</h3><span class="tag">Chỉ Admin</span></div><div class="org-editor"><label>Nhân viên<select id="orgEmployee" onchange="orgPick(this.value)"><option value="">-- Chọn nhân viên --</option>'+picker+'</select></label><label>Người quản lý trực tiếp<select id="orgManager">'+managerOpts+'</select></label><label>Chức vụ<input id="orgTitle" maxlength="120" value="'+esc(st.orgTitle||'')+'" placeholder="Ví dụ: Leader / Tổ trưởng"></label><label>Phòng ban / Line<input id="orgDepartment" maxlength="120" value="'+esc(st.orgDepartment||'')+'" placeholder="Ví dụ: Block 3C / Line 1"></label><label>Thứ tự hiển thị<input id="orgOrder" type="number" min="0" value="'+esc(st.orgOrder??0)+'"></label><div><button class="b" style="width:100%" onclick="saveOrgAssignment()" '+(orgChartBusy?'disabled':'')+'>'+(orgChartBusy?'Đang lưu…':'Lưu thiết lập')+'</button></div></div><p class="note">Chọn nhân viên, gán người quản lý trực tiếp và nhập chức vụ/đơn vị. Để trống người quản lý nếu đây là cấp cao nhất. Hệ thống sẽ chặn quan hệ tạo vòng lặp.</p>'+(st.orgMessage?'<div class="msg">'+esc(st.orgMessage)+'</div>':'')+(st.orgError?'<div class="msg e">'+esc(st.orgError)+'</div>':'')+'</div>':'')+
  '<div class="card"><div class="org-toolbar"><input placeholder="Tìm tên, mã NV, chức vụ..." value="'+esc(st.orgSearch||'')+'" oninput="st.orgSearch=this.value;render()"><select onchange="st.orgUnit=this.value;render()"><option value="">Tất cả phòng ban / line</option>'+units.map(u=>'<option value="'+esc(u)+'" '+(u===unit?'selected':'')+'>'+esc(u)+'</option>').join('')+'</select><button class="b g" onclick="loadOrgChart()">Làm mới</button></div><p class="note">Sơ đồ được xây dựng theo người quản lý trực tiếp do Admin thiết lập. Nhân viên chưa được gán quản lý sẽ nằm ở cấp gốc.</p></div>'+
- (orgChartBusy&&!orgChartLoaded?'<div class="org-empty">Đang tải dữ liệu sơ đồ tổ chức…</div>':filtered.length?'<div class="org-tree">'+roots.map(e=>orgNodeHtml(e,children)).join('')+'</div>':'<div class="org-empty">'+(st.orgError?'Không tải được dữ liệu: '+esc(st.orgError):'Không có nhân viên phù hợp với bộ lọc.')+'</div>')+
+ (orgChartBusy&&!orgChartLoaded?'<div class="org-empty">Đang tải dữ liệu sơ đồ tổ chức…</div>':filtered.length?'<div class="org-tree"><ul class="org-tree-root">'+roots.map(e=>orgNodeHtml(e,children)).join('')+'</ul></div>':'<div class="org-empty">'+(st.orgError?'Không tải được dữ liệu: '+esc(st.orgError):'Không có nhân viên phù hợp với bộ lọc.')+'</div>')+
  '</div>';
 }
 function setPermBox(u,k,v){
