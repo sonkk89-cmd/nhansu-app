@@ -684,19 +684,14 @@ function populateBulkFieldOldOptions(){
  const field=$('bfField')?.value||'line',info=bulkFieldInfo(field),select=$('bfOld');
  if(!info||!select)return;
  let newControl=$('bfNew');
- if(field==='work_shift'&&newControl?.tagName!=='SELECT'){
-  newControl.outerHTML='<select id="bfNew" onchange="previewBulkField()"></select>';
- }else if(field!=='work_shift'&&newControl?.tagName!=='INPUT'){
-  newControl.outerHTML='<input id="bfNew" maxlength="120" placeholder="Nhập tên mới" oninput="previewBulkField()">';
- }
+ if(newControl?.tagName!=='INPUT')newControl.outerHTML='<input id="bfNew" maxlength="120" placeholder="Nhập tên mới" oninput="previewBulkField()">';
  newControl=$('bfNew');
+ newControl.placeholder=field==='work_shift'?'Nhập Ca ngày hoặc Ca đêm':'Nhập tên mới';
  const values=[...new Set(emps().map(e=>String(e[info.index]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
  $('bfOldLabel').textContent=(info.label||'Giá trị')+' cũ';
  $('bfNewLabel').textContent=(info.label||'Giá trị')+' mới';
  select.innerHTML='<option value="">— Chọn '+esc(info.label)+' hiện có —</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
- if(field==='work_shift'){
-  newControl.innerHTML='<option value="">— Chọn ca làm việc mới —</option><option value="Ca ngày">Ca ngày</option><option value="Ca đêm">Ca đêm</option>';
- }else newControl.value='';
+ newControl.value='';
 }
 function previewBulkField(){
  const field=$('bfField')?.value||'line',info=bulkFieldInfo(field),oldValue=$('bfOld')?.value||'',newValue=String($('bfNew')?.value||'').trim();
