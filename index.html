@@ -117,6 +117,18 @@ main#app.org-chart-page{width:100%;max-width:none;margin:0;padding:8px 10px}
 .org-tree-hint{font-size:12px;color:var(--mu)}
 .org-tree-empty{padding:40px 18px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:10px}
 @media(max-width:600px){main#app.org-chart-page{padding:6px}.org-tree{padding:16px 8px;min-height:calc(100vh - 300px)}.org-tree ul{gap:7px}.org-tree li{padding-left:2px;padding-right:2px}.org-tree-node{width:138px;min-height:58px;padding:7px}}
+
+/* HR: mở rộng toàn bộ các tab theo chiều rộng màn hình */
+.topbar-in{width:100%;max-width:none;margin:0;padding-left:20px;padding-right:20px}
+nav{width:100%;padding-left:20px;padding-right:20px}
+main#app{width:100%;max-width:none;margin:0;padding:16px 20px 48px;min-width:0}
+main#app:not(.org-chart-page)>*{max-width:none}
+#app .card,#app .grid,#app .cols,#app .tw{min-width:0}
+@media(max-width:760px){
+ .topbar-in{padding-left:10px;padding-right:10px}
+ nav{padding-left:10px;padding-right:10px}
+ main#app{padding:10px 8px 36px}
+}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
