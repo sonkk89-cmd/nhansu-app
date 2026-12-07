@@ -399,7 +399,7 @@ function vTopLeave(){
   const id=String(e[0]),monthly=Array(12).fill(0);
   leaves().forEach(x=>{
    if(String(x[0])!==id||!x[7]||!String(x[7]).startsWith(year))return;
-   if(!['P','P/2','TD','R','RCC','O'].includes(x[5]))return;
+   if(!['P','P/2','TD','R','RCC','O','SO','TN','VS','NC','T'].includes(String(x[5]||'').trim().toUpperCase()))return;
    const m=Number(String(x[7]).slice(5,7))-1;
    if(m>=0&&m<12)monthly[m]+=x[5]==='P/2'?0.5:1;
   });
@@ -415,7 +415,7 @@ function vTopLeave(){
  const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
  const monthTotal=monthLabels.map((_,i)=>rows.reduce((n,x)=>n+x.monthly[i],0));
  return chkb()+`<div class="card">
- <div class="tb" style="justify-content:space-between"><div><h3>TOP NHÂN LỰC NGHỈ NHIỀU NHẤT</h3><div class="note">Thống kê theo năm · P/2 quy đổi 0,5 ngày · Không tính báo nghỉ việc và đi muộn</div></div>
+ <div class="tb" style="justify-content:space-between"><div><h3>TOP NHÂN LỰC NGHỈ NHIỀU NHẤT</h3><div class="note">Thống kê theo năm · Tính các mã nghỉ đã ghi nhận · P/2 quy đổi 0,5 ngày · Không tính báo nghỉ việc và đi muộn</div></div>
  <div class="tb"><label>Năm</label><input type="number" min="2020" max="2100" value="${esc(year)}" onchange="go('topYear',this.value)" style="width:100px">
  <label>Tình trạng</label><select onchange="go('topStatus',this.value)" style="min-width:145px">
  ${['Tất cả','Đang làm','Đã nghỉ việc'].map(v=>'<option value="'+v+'" '+(status===v?'selected':'')+'>'+v+'</option>').join('')}
