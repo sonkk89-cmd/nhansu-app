@@ -615,8 +615,21 @@ Deno.serve(async req => {
     if (method === "POST" && route === "/api/employees/bulk-field") {
       requireRole(user, ["admin", "editor"]);
       const b = await req.json();
+      const field = String(b.field || "").trim();
+      if (field === "work_shift_swap") {
+        const { data, error } = await admin.rpc("hr_swap_employee_work_shifts");
+        if (error) throw error;
+        const dayToNight = Number(data?.dayToNight) || 0, nightToDay = Number(data?.nightToDay) || 0;
+        const updated = Number(data?.updated) || 0;
+        let warning = "";
+        if (updated) {
+          try { await audit(user.username, "employee_bulk_field_update", "Hoán đổi đồng thời Ca ngày ↔ Ca đêm; " + dayToNight + " ngày→đêm; " + nightToDay + " đêm→ngày; " + updated + " nhân viên"); }
+          catch { warning = "Đã hoán đổi nhưng chưa ghi được nhật ký thao tác."; }
+        }
+        return reply({ ok: true, field, updated, dayToNight, nightToDay, warning }, 200, origin);
+      }
       const fields: Record<string, string> = { line: "line", vendor: "vendor", manager: "manager", work_shift: "work_shift" };
-      const field = String(b.field || "").trim(), column = Object.prototype.hasOwnProperty.call(fields, field) ? fields[field] : "";
+      const column = Object.prototype.hasOwnProperty.call(fields, field) ? fields[field] : "";
       const oldValue = String(b.oldValue ?? "").trim(), newValue = String(b.newValue ?? "").trim();
       if (!column) return fail("Chỉ được cập nhật Line, Vendor, Quản lý hoặc Ca làm việc", 400, origin);
       if (!oldValue || !newValue) return fail("Chọn giá trị cũ và nhập giá trị mới", 400, origin);
