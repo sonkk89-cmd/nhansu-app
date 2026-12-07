@@ -1225,7 +1225,7 @@ function orgTreeEmployeeMatches(q){
  return orgTreeEmployeePool().filter(e=>[e[0],e[1],e[6],e[7]].some(v=>String(v||'').toLocaleLowerCase('vi').includes(query))).slice(0,30);
 }
 function orgTreeEmployeeOptions(){
- return orgTreeEmployeePool().map(e=>'<option value="'+esc(e[1]+' · '+e[0])+'">'+esc('Line '+(e[6]||'Chưa phân line')+' · '+(e[7]||''))+'</option>').join('');
+ return orgTreeEmployeePool().map(e=>'<option value="'+esc(e[1]+' · '+e[0])+'">'+esc('Mã NV: '+e[0])+'</option>').join('');
 }
 function orgTreeSelectedEmployee(){
  const raw=String($('orgEmployeeSearch')?.value||'').trim();
@@ -1233,38 +1233,33 @@ function orgTreeSelectedEmployee(){
  const id=idMatch?String(idMatch[1]).trim():raw;
  return orgTreeEmployeePool().find(e=>String(e[0])===id||String(e[1]).toLocaleLowerCase('vi')===raw.toLocaleLowerCase('vi'))||null;
 }
-function orgTreeEnsureLine(shiftNode){
- const emp=orgTreeEmployeePool().find(e=>String(e[0])===String(shiftNode.empId));
- const line=String(emp?.[6]||'').trim();
- let lineNode=orgTreeChildren(shiftNode.id).find(n=>n.kind==='line'||n.role==='Line');
- if(!lineNode){
-  lineNode={id:'n'+Date.now(),parentId:shiftNode.id,name:line?('Line '+line):'Chưa xác định Line',title:'Line',role:'Line',kind:'line',line:line};
-  orgTreeNodes.push(lineNode);
- }else if(line){lineNode.name='Line '+line;lineNode.line=line;}
- return lineNode;
-}
 function orgTreeAddEmployee(){
  const role=$('orgEmployeeRole')?.value||'Leader',emp=orgTreeSelectedEmployee();
- if(!emp){alert('Hãy nhập và chọn đúng nhân viên trong danh sách gợi ý.');return}
- let parent=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));
- if(!parent){alert('Hãy chọn Shift Leader hoặc Line làm cấp trên trước.');return}
+ if(!emp){alert('Hãy nhập và chọn đúng nhân viên trong danh sách gợi ý (Tên · Mã NV).');return}
+ const parent=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));
+ if(!parent){alert('Hãy chọn ô cấp trên trước.');return}
  if(String(parent.role||parent.title||'').toLocaleLowerCase('vi').includes('shift leader')){
-  parent=orgTreeEnsureLine(parent);
- }else if(parent.kind==='line'||parent.role==='Line'){
-  // Thêm Leader / Support trực tiếp dưới Line đã chọn.
- }else if(role==='Shift Leader'){
-  // Shift Leader có thể được thêm dưới cấp tổ chức cấp cao.
- }else{
-  alert('Hãy chọn một Shift Leader hoặc Line để thêm Leader/Support.');return;
+  alert('Hãy nhấn “Thêm ô thủ công” để nhập Tên Line trước. Sau đó chọn ô Line để thêm nhân viên.');
+  return;
  }
- const node={id:'n'+Date.now(),parentId:parent.id,name:String(emp[1]||''),title:role,role:role,kind:'employee',empId:String(emp[0]),line:String(emp[6]||'')};
+ if(!(parent.kind==='line'||parent.role==='Line'||String(parent.title||'').toLocaleLowerCase('vi')==='line')){
+  alert('Hãy chọn ô Line để thêm Leader/Support, hoặc chọn cấp phù hợp để thêm ô thủ công.');
+  return;
+ }
+ const node={id:'n'+Date.now(),parentId:parent.id,name:String(emp[1]||''),title:role,role:role,kind:'employee',empId:String(emp[0])};
  orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
 }
 function orgTreeAddChild(){
  const p=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));if(!p){alert('Hãy chọn một ô trên sơ đồ trước.');return}
- const name=prompt('Tên cấp dưới:','Tên nhân viên / chức vụ');if(name===null)return;
+ const isShiftLeader=String(p.role||p.title||'').toLocaleLowerCase('vi').includes('shift leader');
+ const name=prompt(isShiftLeader?'Nhập tên Line:':'Tên cấp dưới:',isShiftLeader?'':'Tên nhân viên / chức vụ');if(name===null)return;
+ if(!name.trim()){alert(isShiftLeader?'Bạn chưa nhập tên Line.':'Bạn chưa nhập tên cấp dưới.');return}
+ if(isShiftLeader){
+  const node={id:'n'+Date.now(),parentId:p.id,name:name.trim(),title:'Line',role:'Line',kind:'line'};
+  orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();return;
+ }
  const title=prompt('Chức vụ / ghi chú (có thể để trống):','');if(title===null)return;
- const node={id:'n'+Date.now(),parentId:p.id,name:name.trim()||'Ô mới',title:title.trim(),role:title.trim()};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
+ const node={id:'n'+Date.now(),parentId:p.id,name:name.trim(),title:title.trim(),role:title.trim()};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
 }
 function orgTreeAddPeer(){
  const p=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));if(!p){alert('Hãy chọn một ô trên sơ đồ trước.');return}
@@ -1300,10 +1295,10 @@ function vOrgChart(){
  const selected=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));
  const roles=['Shift Leader','Leader','Support','Part Leader','Non - Part Leader','Group LD'];
  return '<div class="org-wrap">'+
- '<div class="card" style="background:linear-gradient(120deg,#173f72,#2871bd);color:#fff;border:0"><div style="font-size:11px;opacity:.8;letter-spacing:.08em;font-weight:700">HUMAN RESOURCES · ORGANIZATION</div><h2 style="margin:3px 0 2px;font-size:21px;color:#fff">Sơ đồ tổ chức</h2><div style="font-size:12px;color:#dcecff">Chọn nhân viên từ DS nhân viên để tạo các nhánh Shift Leader → Line → Leader / Support</div></div>'+
+ '<div class="card" style="background:linear-gradient(120deg,#173f72,#2871bd);color:#fff;border:0"><div style="font-size:11px;opacity:.8;letter-spacing:.08em;font-weight:700">HUMAN RESOURCES · ORGANIZATION</div><h2 style="margin:3px 0 2px;font-size:21px;color:#fff">Sơ đồ tổ chức</h2><div style="font-size:12px;color:#dcecff">Tự tạo các nhánh; tên nhân viên có gợi ý Tên và Mã NV từ DS nhân viên</div></div>'+
  '<div class="card"><div class="org-toolbar"><button class="b" onclick="orgTreeAddRoot()">＋ Thêm ô gốc</button><button class="b" onclick="orgTreeAddChild()" '+(!selected?'disabled':'')+'>＋ Thêm ô thủ công</button><button class="b g" onclick="orgTreeAddPeer()" '+(!selected?'disabled':'')+'>＋ Thêm đồng cấp</button><button class="b g" onclick="orgTreeEdit()" '+(!selected?'disabled':'')+'>Sửa ô chọn</button><button class="b g" onclick="orgTreeDelete()" '+(!selected?'disabled':'')+'>Xóa ô chọn</button><button class="b g" onclick="orgTreeExport()">Xuất sơ đồ</button><label class="b g" style="cursor:pointer">Nhập sơ đồ<input type="file" accept=".json,application/json" style="display:none" onchange="orgTreeImport(this)"></label></div>'+
  '<div class="org-employee-tools"><input id="orgEmployeeSearch" list="orgEmployeeList" placeholder="Nhập tên hoặc mã NV để tìm trong DS nhân viên" autocomplete="off"><datalist id="orgEmployeeList">'+orgTreeEmployeeOptions()+'</datalist><select id="orgEmployeeRole">'+roles.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('')+'</select><button class="b" onclick="orgTreeAddEmployee()" '+(!selected?'disabled':'')+'>＋ Thêm nhân viên dưới ô chọn</button></div>'+
- '<p class="org-tree-hint">Chọn Shift Leader làm cấp trên: hệ thống tự tạo nhánh Line theo cột Line trong DS nhân viên. Sau đó chọn Line để thêm lần lượt Leader và Support. Ô nhân viên có gợi ý tên và mã NV từ DS nhân viên.</p><div class="note">Đang chọn: '+(selected?'<b>'+esc(selected.name)+'</b> · '+esc(selected.title||''):'Chưa chọn ô')+' · '+orgTreeNodes.length+' ô trong sơ đồ</div></div>'+
+ '<p class="org-tree-hint">Chọn Shift Leader rồi nhấn “Thêm ô thủ công” để nhập tên Line. Sau đó chọn ô Line để thêm nhân viên và chức vụ. Ô nhập nhân viên chỉ gợi ý Tên và Mã NV; bạn tự chọn người và tự tạo các nhánh.</p><div class="note">Đang chọn: '+(selected?'<b>'+esc(selected.name)+'</b> · '+esc(selected.title||''):'Chưa chọn ô')+' · '+orgTreeNodes.length+' ô trong sơ đồ</div></div>'+
  '<div class="org-tree">'+(roots.length?'<ul class="org-root">'+roots.map(orgTreeRenderNode).join('')+'</ul>':'<div class="org-tree-empty">Sơ đồ đang trống. Nhấn “Thêm ô gốc” để bắt đầu.</div>')+'</div>'+
  '</div>';
 }
