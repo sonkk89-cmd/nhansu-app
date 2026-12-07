@@ -77,6 +77,17 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
  #app.employees-page table{min-width:1280px}
 }
 
+
+/* Ẩn thanh cuộn của thanh tab nhưng vẫn giữ vuốt ngang */
+nav{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain}
+nav::-webkit-scrollbar{display:none;width:0;height:0}
+/* Org Chart: giữ chiều rộng tự nhiên của các nhánh để có thể cuộn ngang toàn bộ sơ đồ */
+.org-tree{overflow-x:auto;overflow-y:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:auto;cursor:grab}
+.org-tree:active{cursor:grabbing}
+.org-tree ul{width:max-content;min-width:100%;flex:0 0 auto}
+.org-tree li{flex:0 0 auto}
+.org-tree>.org-root{justify-content:center}
+
 /* Org Chart - editable Excel-style hierarchy tree */
 main#app.org-chart-page{width:100%;max-width:none;margin:0;padding:8px 10px}
 .org-wrap{display:grid;gap:10px;width:100%;min-height:calc(100vh - 150px)}
