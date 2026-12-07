@@ -569,6 +569,54 @@ Deno.serve(async req => {
       await audit(user.username, "maternity_restore", `${data.emp_id} - ${data.emp_name}: khôi phục nhân viên, hủy hiệu lực hồ sơ nghỉ sinh ${id}`);
       return reply({ ok: true, restored: data }, 200, origin);
     }
+    if (method === "GET" && route === "/api/org-chart-tree") {
+      const { data, error } = await admin.from("org_chart_tree").select("id,nodes,updated_at,updated_by").eq("id", 1).maybeSingle();
+      if (error) throw error;
+      return reply({ row: data || null }, 200, origin);
+    }
+    if (method === "POST" && route === "/api/org-chart-tree") {
+      requireRole(user, ["admin"]);
+      const body = await req.json().catch(() => ({}));
+      const nodes = body?.nodes;
+      if (!Array.isArray(nodes) || nodes.length > 5000) return fail("Dữ liệu sơ đồ không hợp lệ hoặc vượt quá 5000 ô", 400, origin);
+      const ids = new Set<string>();
+      for (const node of nodes) {
+        if (!node || typeof node !== "object" || node.id == null || !String(node.id).trim() || typeof node.name !== "string" || node.name.length > 300) return fail("Một ô trong sơ đồ thiếu mã hoặc tên không hợp lệ", 400, origin);
+        const id = String(node.id);
+        if (ids.has(id)) return fail("Sơ đồ có mã ô bị trùng: " + id, 400, origin);
+        ids.add(id);
+      }
+      for (const node of nodes) {
+        if (node.parentId != null && String(node.parentId) !== "" && !ids.has(String(node.parentId))) return fail("Sơ đồ có ô cha không tồn tại: " + String(node.parentId), 400, origin);
+      }
+      const visited = new Set<string>();
+      const byId = new Map(nodes.map((node: any) => [String(node.id), node]));
+      for (const node of nodes) {
+        let cursor: any = node, chain = new Set<string>();
+        while (cursor && cursor.parentId != null && String(cursor.parentId) !== "") {
+          const id = String(cursor.id);
+          if (chain.has(id)) return fail("Sơ đồ có vòng lặp cấp trên/cấp dưới", 400, origin);
+          chain.add(id);
+          cursor = byId.get(String(cursor.parentId));
+        }
+      }
+      const { data: current, error: readError } = await admin.from("org_chart_tree").select("updated_at").eq("id", 1).maybeSingle();
+      if (readError) throw readError;
+      const expected = body.expected_updated_at == null ? null : String(body.expected_updated_at);
+      if (!current && expected !== null) return fail("Sơ đồ trên máy chủ đã thay đổi. Hãy tải lại tab.", 409, origin);
+      if (current && (expected === null || new Date(expected).getTime() !== new Date(current.updated_at).getTime())) return fail("Sơ đồ trên máy chủ đã thay đổi từ máy khác. Hãy tải lại tab trước khi lưu.", 409, origin);
+      const row = { id: 1, nodes, updated_at: new Date().toISOString(), updated_by: user.username };
+      let write;
+      if (!current) write = await admin.from("org_chart_tree").insert(row).select("id,nodes,updated_at,updated_by").single();
+      else write = await admin.from("org_chart_tree").update(row).eq("id", 1).eq("updated_at", current.updated_at).select("id,nodes,updated_at,updated_by").maybeSingle();
+      if (write.error) {
+        if (write.error.code === "23505") return fail("Sơ đồ vừa được tạo từ máy khác. Hãy tải lại tab.", 409, origin);
+        throw write.error;
+      }
+      if (!write.data) return fail("Sơ đồ vừa được cập nhật từ máy khác. Hãy tải lại tab.", 409, origin);
+      await audit(user.username, "org_chart_tree_save", "Lưu sơ đồ tổ chức thủ công · " + nodes.length + " ô");
+      return reply({ ok: true, row: write.data }, 200, origin);
+    }
     if (method === "GET" && route === "/api/org-chart") {
       const { data, error } = await admin.from("org_chart_assignments")
         .select("employee_id,manager_employee_id,position_title,department,sort_order,updated_at,updated_by")
