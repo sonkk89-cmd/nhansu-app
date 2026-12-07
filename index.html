@@ -1201,7 +1201,7 @@ async function loadOrgChart(){
  catch(e){st.orgError=String(e?.message||e)}
  finally{orgChartBusy=false;render()}
 }
-function orgRoleKey(v){return String(v||'').trim().toLocaleLowerCase('vi').replace(/[–—]/g,'-').replace(/\\s*-\\s*/g,'-').replace(/\\s+/g,' ')}
+function orgRoleKey(v){return String(v||'').trim().toLocaleLowerCase('vi').replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ')}
 function orgEmployees(){const allowed=new Set(['support','leader','shift leader','part leader','non-part leader-group ld']);return emps().filter(e=>allowed.has(orgRoleKey(orgAssignment(e[0]).position_title||e[7]))).slice().sort((a,b)=>String(a[1]||'').localeCompare(String(b[1]||''),'vi'))}
 function orgAssignment(id){return orgChartRows.find(x=>String(x.employee_id)===String(id))||{}}
 function orgPick(id){
