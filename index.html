@@ -1188,16 +1188,24 @@ async function exportXlsx(){const wb=XLSX.utils.book_new(),A=(h,r)=>XLSX.utils.a
 const ROLEL={admin:'Quản trị (toàn quyền)',editor:'Nhập liệu',production_editor:'Nhập Sản xuất',viewer:'Chỉ xem'},ACTL={employee_edit:'Sửa thông tin nhân viên',employee_delete:'Xóa nhân viên',employee_delete_all:'Xóa toàn bộ nhân viên',add_employee:'Thêm nhân viên',resign:'Nghỉ việc',restore:'Khôi phục',leave:'Ghi nghỉ',delete_leave:'Xóa nghỉ',user_save:'Lưu tài khoản',user_delete:'Xóa tài khoản',import:'Nhập từ Excel',system_reset:'Xây lại dữ liệu nhân sự',maternity_leave:'Ghi nhận nghỉ sinh',one_day_worker_create:'Thêm NV 1 ngày',one_day_worker_update:'Sửa NV 1 ngày',one_day_worker_delete:'Xóa NV 1 ngày'};
 
 const ORG_TREE_KEY='nhansu_org_tree_v1';
+const ORG_TREE_SELECTED_KEY='nhansu_org_tree_selected_v1';
 function orgTreeLoad(){
  try{
   const saved=JSON.parse(localStorage.getItem(ORG_TREE_KEY)||'null');
-  if(Array.isArray(saved)&&saved.length){orgTreeNodes=saved;orgTreeSelected=String(saved[0].id||'');}
+  if(Array.isArray(saved)&&saved.length){
+   orgTreeNodes=saved;
+   const lastSelected=localStorage.getItem(ORG_TREE_SELECTED_KEY);
+   orgTreeSelected=saved.some(n=>String(n.id)===String(lastSelected))?String(lastSelected):String(saved[0].id||'');
+  }
   else{orgTreeNodes=[{id:'root',parentId:null,name:'Tổ chức',title:'Cấp cao nhất'}];orgTreeSelected='root';orgTreeSave();}
  }catch(e){orgTreeNodes=[{id:'root',parentId:null,name:'Tổ chức',title:'Cấp cao nhất'}];orgTreeSelected='root';}
 }
 function orgTreeSave(){
- try{localStorage.setItem(ORG_TREE_KEY,JSON.stringify(orgTreeNodes));return true}
- catch(e){alert('Không thể lưu sơ đồ trên trình duyệt: '+String(e?.message||e));return false}
+ try{
+  localStorage.setItem(ORG_TREE_KEY,JSON.stringify(orgTreeNodes));
+  if(orgTreeSelected)localStorage.setItem(ORG_TREE_SELECTED_KEY,String(orgTreeSelected));
+  return true
+ }catch(e){alert('Không thể lưu sơ đồ trên trình duyệt: '+String(e?.message||e));return false}
 }
 function orgTreeChildren(parentId){return orgTreeNodes.filter(n=>String(n.parentId||'')===String(parentId||''))}
 function orgTreeRenderNode(node){
@@ -1205,7 +1213,7 @@ function orgTreeRenderNode(node){
  const meta=node.empId?'Mã NV: '+node.empId:'';
  return '<li><div class="org-tree-node '+(selected?'selected':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+(meta?' · '+esc(meta):'')+'</small></div>'+(kids.length?'<ul>'+kids.map(orgTreeRenderNode).join('')+'</ul>':'')+'</li>';
 }
-function orgTreeSelect(id){orgTreeSelected=String(id);render()}
+function orgTreeSelect(id){orgTreeSelected=String(id);orgTreeSave();render()}
 function orgTreeAddRoot(){
  const name=prompt('Tên ô cấp cao nhất:','Đơn vị / Bộ phận');if(name===null)return;
  const node={id:'n'+Date.now(),parentId:null,name:name.trim()||'Đơn vị mới',title:''};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
