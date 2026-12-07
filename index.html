@@ -1225,7 +1225,7 @@ function orgNodeHtml(e,children,depth=0,seen=new Set()){
  if(seen.has(id))return '';
  const next=new Set(seen);next.add(id);
  const kids=children.get(id)||[];
- return '<li><div class="org-node depth-'+Math.min(depth,3)+'"><div class="org-avatar">'+esc(name.trim().split(/\\s+/).slice(-1)[0].slice(0,1).toUpperCase())+'</div><div class="org-node-copy"><div class="org-node-name">'+esc(name)+'</div><div class="org-node-meta">'+esc(title)+' · '+esc(unit)+'<br>'+esc(id)+'</div></div>'+(kids.length?'<span class="org-node-count">'+kids.length+'</span>':'')+'</div>'+(kids.length?'<ul>'+kids.map(k=>orgNodeHtml(k,children,depth+1,next)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="org-node depth-'+Math.min(depth,3)+'"><div class="org-avatar">'+esc(name.trim().split(/\s+/).slice(-1)[0].slice(0,1).toUpperCase())+'</div><div class="org-node-copy"><div class="org-node-name">'+esc(name)+'</div><div class="org-node-meta">'+esc(title)+' · '+esc(unit)+'<br>'+esc(id)+'</div></div>'+(kids.length?'<span class="org-node-count">'+kids.length+'</span>':'')+'</div>'+(kids.length?'<ul>'+kids.map(k=>orgNodeHtml(k,children,depth+1,next)).join('')+'</ul>':'')+'</li>';
 }
 function vOrgChart(){
  const employees=orgEmployees(),q=nz(st.orgSearch||''),units=[...new Set(employees.map(e=>orgAssignment(e[0]).department||e[6]||'Chưa phân bộ phận'))].sort((a,b)=>a.localeCompare(b,'vi'));
