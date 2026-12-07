@@ -129,6 +129,27 @@ main#app:not(.org-chart-page)>*{max-width:none}
  nav{padding-left:10px;padding-right:10px}
  main#app{padding:10px 8px 36px}
 }
+
+/* HR: thu hẹp vùng nội dung, chừa lề đều 3cm mỗi bên */
+main#app,
+main#app.employees-page,
+main#app.org-chart-page{
+ width:calc(100% - 6cm);
+ max-width:none;
+ margin-left:auto;
+ margin-right:auto;
+ padding-left:0;
+ padding-right:0;
+}
+@media(max-width:760px){
+ main#app,
+ main#app.employees-page,
+ main#app.org-chart-page{
+  width:calc(100% - 24px);
+  padding-left:0;
+  padding-right:0;
+ }
+}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
