@@ -1208,10 +1208,15 @@ function orgTreeSave(){
  }catch(e){alert('Không thể lưu sơ đồ trên trình duyệt: '+String(e?.message||e));return false}
 }
 function orgTreeChildren(parentId){return orgTreeNodes.filter(n=>String(n.parentId||'')===String(parentId||''))}
-function orgTreeRenderNode(node){
- const kids=orgTreeChildren(node.id),selected=String(orgTreeSelected)===String(node.id);
+function orgTreeRenderNode(node,path=new Set(),depth=0){
+ const id=String(node?.id??''),selected=String(orgTreeSelected)===id;
+ if(depth>=80||path.has(id)){
+  return '<li><div class="org-tree-node" style="border-color:#dc2626;background:#fff1f2"><strong>'+esc(node?.name||'Ô bị lặp')+'</strong><small>Đã chặn vòng lặp cấp trên/cấp dưới</small></div></li>';
+ }
+ const nextPath=new Set(path);nextPath.add(id);
+ const kids=orgTreeChildren(node.id).filter(x=>!nextPath.has(String(x?.id??'')));
  const meta=node.empId?'Mã NV: '+node.empId:'';
- return '<li><div class="org-tree-node '+(selected?'selected':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+(meta?' · '+esc(meta):'')+'</small></div>'+(kids.length?'<ul>'+kids.map(orgTreeRenderNode).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="org-tree-node '+(selected?'selected':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+(meta?' · '+esc(meta):'')+'</small></div>'+(kids.length?'<ul>'+kids.map(x=>orgTreeRenderNode(x,nextPath,depth+1)).join('')+'</ul>':'')+'</li>';
 }
 function orgTreeSelect(id){orgTreeSelected=String(id);orgTreeSave();render()}
 function orgTreeAddRoot(){
@@ -1291,7 +1296,7 @@ function orgTreeExport(){
 }
 function orgTreeImport(input){
  const file=input.files?.[0];if(!file)return;const reader=new FileReader();
- reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!Array.isArray(data)||data.some(n=>!n.id||typeof n.name!=='string'))throw new Error('Cấu trúc file không hợp lệ');orgTreeNodes=data;orgTreeSelected=data[0]?.id||'';orgTreeSave();render()}catch(e){alert('Không nhập được sơ đồ: '+String(e?.message||e))}};
+ reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!Array.isArray(data)||data.some(n=>!n||!n.id||typeof n.name!=='string'))throw new Error('Cấu trúc file không hợp lệ');const ids=new Set();for(const n of data){const id=String(n.id);if(ids.has(id))throw new Error('File có mã ô trùng: '+id);ids.add(id)}const byId=new Map(data.map(n=>[String(n.id),n]));for(const n of data){let cur=n,chain=new Set();while(cur&&cur.parentId!=null&&cur.parentId!==''){const id=String(cur.id);if(chain.has(id))throw new Error('File có vòng lặp cấp trên/cấp dưới tại mã ô: '+id);chain.add(id);cur=byId.get(String(cur.parentId));if(cur&&chain.has(String(cur.id)))throw new Error('File có vòng lặp cấp trên/cấp dưới tại mã ô: '+cur.id)}}orgTreeNodes=data;orgTreeSelected=data[0]?.id||'';orgTreeSave();render()}catch(e){alert('Không nhập được sơ đồ: '+String(e?.message||e))}};
  reader.readAsText(file);input.value='';
 }
 function vOrgChart(){
