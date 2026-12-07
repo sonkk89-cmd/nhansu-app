@@ -615,11 +615,13 @@ Deno.serve(async req => {
     if (method === "POST" && route === "/api/employees/bulk-field") {
       requireRole(user, ["admin", "editor"]);
       const b = await req.json();
-      const fields: Record<string, string> = { line: "line", vendor: "vendor", manager: "manager" };
+      const fields: Record<string, string> = { line: "line", vendor: "vendor", manager: "manager", work_shift: "work_shift" };
       const field = String(b.field || "").trim(), column = Object.prototype.hasOwnProperty.call(fields, field) ? fields[field] : "";
       const oldValue = String(b.oldValue ?? "").trim(), newValue = String(b.newValue ?? "").trim();
-      if (!column) return fail("Chỉ được cập nhật Line, Vendor hoặc Quản lý", 400, origin);
+      if (!column) return fail("Chỉ được cập nhật Line, Vendor, Quản lý hoặc Ca làm việc", 400, origin);
       if (!oldValue || !newValue) return fail("Chọn giá trị cũ và nhập giá trị mới", 400, origin);
+      if (field === "work_shift" && !["Ca ngày", "Ca đêm"].includes(oldValue)) return fail("Ca làm việc cũ chỉ được là Ca ngày hoặc Ca đêm", 400, origin);
+      if (field === "work_shift" && !["Ca ngày", "Ca đêm"].includes(newValue)) return fail("Ca làm việc mới chỉ được là Ca ngày hoặc Ca đêm", 400, origin);
       if (oldValue.length > 120 || newValue.length > 120) return fail("Giá trị không được vượt quá 120 ký tự", 400, origin);
       if (oldValue === newValue) return fail("Giá trị mới phải khác giá trị cũ", 400, origin);
       const { data, error } = await admin.from("employees").update({ [column]: newValue })
