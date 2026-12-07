@@ -150,6 +150,36 @@ main#app.org-chart-page{
   padding-right:0;
  }
 }
+
+/* HR: tự co giãn giao diện theo chiều ngang điện thoại */
+@media (max-width:760px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ .topbar-in{width:100%;min-width:0;gap:7px}
+ .head-copy{min-width:0;flex:1}
+ .account{white-space:normal;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+ nav{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+ main#app,main#app.employees-page,main#app.org-chart-page{
+  width:calc(100% - 16px);
+  max-width:100%;
+  min-width:0;
+  margin-left:auto;
+  margin-right:auto;
+  padding:8px 0 32px;
+ }
+ #app>*{min-width:0;max-width:100%}
+ #app .card,#app .grid,#app .cols,#app .tw,#app .tb,#app .f{min-width:0;max-width:100%}
+ #app .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .cols{grid-template-columns:minmax(0,1fr)}
+ #app .tw{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ #app img,#app canvas,#app svg{max-width:100%}
+ #app input,#app select,#app textarea{max-width:100%;min-width:0}
+}
+@media (max-width:420px){
+ .topbar-in{padding-left:8px;padding-right:8px}
+ main#app,main#app.employees-page,main#app.org-chart-page{width:calc(100% - 12px)}
+ #app .grid{gap:6px}
+ #app .card{padding:10px}
+}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
