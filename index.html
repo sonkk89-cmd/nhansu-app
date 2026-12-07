@@ -1242,13 +1242,13 @@ function orgTreeAddEmployee(){
   alert('Hãy nhấn “Thêm ô thủ công” để nhập Tên Line trước. Sau đó chọn ô Line để thêm nhân viên.');
   return;
  }
- if(!(parent.kind==='line'||parent.role==='Line'||String(parent.title||'').toLocaleLowerCase('vi')==='line')){
-  const lineName=prompt('Ô đang chọn chưa phải Line. Nhập tên Line để tạo cấp trung gian trước:','');
+ if(String(parent.role||parent.title||'').toLocaleLowerCase('vi').includes('shift leader')){
+  const lineName=prompt('Vị trí đang chọn là Shift Leader. Nhập tên Line để tạo cấp trung gian trước:','');
   if(lineName===null)return;
   if(!lineName.trim()){alert('Bạn chưa nhập tên Line.');return}
   const lineNode={id:'n'+Date.now(),parentId:parent.id,name:lineName.trim(),title:'Line',role:'Line',kind:'line'};
   orgTreeNodes.push(lineNode);orgTreeSelected=lineNode.id;orgTreeSave();render();
-  alert('Đã tạo ô Line. Hãy nhập/chọn nhân viên và chức vụ rồi nhấn “Thêm nhân viên dưới ô chọn”.');
+  alert('Đã tạo ô Line. Tiếp theo nhập/chọn nhân viên và chức vụ để thêm dưới Line.');
   return;
  }
  const node={id:'n'+Date.now(),parentId:parent.id,name:String(emp[1]||''),title:role,role:role,kind:'employee',empId:String(emp[0])};
