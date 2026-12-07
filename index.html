@@ -677,33 +677,62 @@ function bulkFieldInfo(key){
 }
 function openBulkFieldModal(){
  if(!['admin','editor'].includes(D.me.role))return;
- $('modal').innerHTML='<div class="mo"><div style="max-width:680px;width:min(680px,92vw);max-height:90vh;overflow:auto"><h3>Đổi thông tin hàng loạt</h3><p class="note">Cập nhật đúng cột bạn chọn cho nhân viên đang làm việc. Nhân viên đã nghỉ và lịch sử nghỉ được giữ nguyên.</p><div class="f"><div><label>Cột cần đổi</label><select id="bfField" onchange="populateBulkFieldOldOptions();previewBulkField()"><option value="line">Line</option><option value="vendor">Vendor</option><option value="manager">Quản lý</option><option value="work_shift">Ca làm việc</option></select></div><div><label id="bfOldLabel">Giá trị cũ</label><select id="bfOld" onchange="previewBulkField()"></select></div><div><label id="bfNewLabel">Giá trị mới</label><input id="bfNew" maxlength="120" placeholder="Nhập tên mới" oninput="previewBulkField()"></div></div><div id="bfPreview" class="card" style="margin:12px 0"></div><div id="bfError" class="msg e"></div><div class="tb" style="margin-top:12px"><button id="bfConfirm" class="b" onclick="bulkEmployeeFieldChange()">Xác nhận cập nhật</button><button class="b g" onclick="closeM()">Hủy</button></div></div></div>';
+ $('modal').innerHTML=`<div class="mo"><div style="max-width:680px;width:min(680px,92vw);max-height:90vh;overflow:auto"><h3>Đổi thông tin hàng loạt</h3><p class="note">Cập nhật đúng cột bạn chọn cho nhân viên đang làm việc. Nhân viên đã nghỉ và lịch sử nghỉ được giữ nguyên.</p><div class="f"><div><label>Cột cần đổi</label><select id="bfField" onchange="populateBulkFieldOldOptions();previewBulkField()"><option value="line">Line</option><option value="vendor">Vendor</option><option value="manager">Quản lý</option><option value="work_shift">Ca làm việc</option></select></div><div id="bfOldWrap"><label id="bfOldLabel">Giá trị cũ</label><select id="bfOld" onchange="previewBulkField()"></select></div><div id="bfNewWrap"><label id="bfNewLabel">Giá trị mới</label><input id="bfNew" maxlength="120" placeholder="Nhập tên mới" oninput="previewBulkField()"></div></div><div id="bfSwapWrap" class="card" style="display:none;margin-top:10px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input id="bfSwap" type="checkbox" onchange="previewBulkField()"> Hoán đổi đồng thời Ca ngày ↔ Ca đêm</label><div class="note" style="margin-top:5px">Dùng khi cần chuyển cả hai nhóm cùng lúc để nhân viên vừa đổi ca không bị lẫn vào nhóm đổi tiếp theo.</div></div><div id="bfPreview" class="card" style="margin:12px 0"></div><div id="bfError" class="msg e"></div><div class="tb" style="margin-top:12px"><button id="bfConfirm" class="b" onclick="bulkEmployeeFieldChange()">Xác nhận cập nhật</button><button class="b g" onclick="closeM()">Hủy</button></div></div></div>`;
  populateBulkFieldOldOptions();previewBulkField();
 }
 function populateBulkFieldOldOptions(){
  const field=$('bfField')?.value||'line',info=bulkFieldInfo(field),select=$('bfOld');
  if(!info||!select)return;
- let newControl=$('bfNew');
- if(newControl?.tagName!=='INPUT')newControl.outerHTML='<input id="bfNew" maxlength="120" placeholder="Nhập tên mới" oninput="previewBulkField()">';
- newControl=$('bfNew');
- newControl.placeholder=field==='work_shift'?'Nhập Ca ngày hoặc Ca đêm':'Nhập tên mới';
+ const swapWrap=$('bfSwapWrap');
+ if(swapWrap)swapWrap.style.display=field==='work_shift'?'block':'none';
+ if(field!=='work_shift'&&$('bfSwap'))$('bfSwap').checked=false;
+ const newControl=$('bfNew');
+ if(newControl)newControl.placeholder=field==='work_shift'?'Nhập Ca ngày hoặc Ca đêm':'Nhập tên mới';
  const values=[...new Set(emps().map(e=>String(e[info.index]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
  $('bfOldLabel').textContent=(info.label||'Giá trị')+' cũ';
  $('bfNewLabel').textContent=(info.label||'Giá trị')+' mới';
  select.innerHTML='<option value="">— Chọn '+esc(info.label)+' hiện có —</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
- newControl.value='';
 }
 function previewBulkField(){
  const field=$('bfField')?.value||'line',info=bulkFieldInfo(field),oldValue=$('bfOld')?.value||'',newValue=String($('bfNew')?.value||'').trim();
+ const swap=field==='work_shift'&&!!$('bfSwap')?.checked;
+ const oldWrap=$('bfOldWrap'),newWrap=$('bfNewWrap');
+ if(oldWrap)oldWrap.style.display=swap?'none':'block';
+ if(newWrap)newWrap.style.display=swap?'none':'block';
+ const preview=$('bfPreview'),button=$('bfConfirm');
+ if(swap){
+  const dayToNight=emps().filter(e=>String(e?.[10]||'').trim()==='Ca ngày').length;
+  const nightToDay=emps().filter(e=>String(e?.[10]||'').trim()==='Ca đêm').length;
+  if(preview)preview.innerHTML='Sẽ hoán đổi đồng thời <b>'+dayToNight+'</b> nhân viên Ca ngày → Ca đêm và <b>'+nightToDay+'</b> nhân viên Ca đêm → Ca ngày.<div class="note" style="margin-top:5px">Cập nhật hai chiều trong cùng một thao tác.</div>';
+  if(button)button.disabled=dayToNight+nightToDay===0;
+  return;
+ }
  if(!info)return;
- const count=oldValue?emps().filter(e=>String(e[info.index]||'').trim()===oldValue).length:0,preview=$('bfPreview');
+ const count=oldValue?emps().filter(e=>String(e[info.index]||'').trim()===oldValue).length:0;
  if(preview)preview.innerHTML=oldValue?'<b>'+count+'</b> nhân viên đang làm việc có '+esc(info.label)+' <b>'+esc(oldValue)+'</b> sẽ được đổi'+(newValue?' thành <b>'+esc(newValue)+'</b>.':'.')+'<div class="note" style="margin-top:5px">Chỉ đổi cột đã chọn. Nhân viên đã nghỉ và lịch sử nghỉ không bị thay đổi.</div>':'Chọn cột và giá trị cũ để xem trước số nhân viên bị ảnh hưởng.';
- const button=$('bfConfirm');
  if(button)button.disabled=!oldValue||!newValue||count===0||oldValue===newValue||newValue.length>120;
 }
 async function bulkEmployeeFieldChange(){
  if(!['admin','editor'].includes(D.me.role))return;
- const field=$('bfField')?.value||'',info=bulkFieldInfo(field),oldValue=String($('bfOld')?.value||'').trim(),newValue=String($('bfNew')?.value||'').trim();
+ const field=$('bfField')?.value||'';
+ if(field==='work_shift'&&$('bfSwap')?.checked){
+  const dayToNight=emps().filter(e=>String(e?.[10]||'').trim()==='Ca ngày').length;
+  const nightToDay=emps().filter(e=>String(e?.[10]||'').trim()==='Ca đêm').length,total=dayToNight+nightToDay;
+  if(!total){previewBulkField();return}
+  if(!confirm('Hoán đổi đồng thời '+dayToNight+' nhân viên Ca ngày → Ca đêm và '+nightToDay+' nhân viên Ca đêm → Ca ngày?'))return;
+  const button=$('bfConfirm'),error=$('bfError');button.disabled=true;button.textContent='Đang hoán đổi...';error.textContent='';
+  try{
+   const r=await HRCloud.api('/api/employees/bulk-field',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({field:'work_shift_swap'})});
+   if(r.status===401){location=window.HR_CONFIG.basePath+'login.html';return}
+   const j=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(j.error||'Không hoán đổi được ca làm việc.');
+   closeM();
+   alert('Đã hoán đổi đồng thời: '+Number(j.dayToNight||0)+' Ca ngày → Ca đêm và '+Number(j.nightToDay||0)+' Ca đêm → Ca ngày.'+(j.warning?' '+j.warning:''));
+   await load();
+  }catch(e){error.textContent=String(e?.message||'Không kết nối được máy chủ.');button.disabled=false;button.textContent='Xác nhận cập nhật'}
+  return;
+ }
+ const info=bulkFieldInfo(field),oldValue=String($('bfOld')?.value||'').trim(),newValue=String($('bfNew')?.value||'').trim();
  const previewCount=info&&oldValue?emps().filter(e=>String(e[info.index]||'').trim()===oldValue).length:0;
  if(!info||!oldValue||!newValue||!previewCount||oldValue===newValue){previewBulkField();return}
  if(!confirm('Đổi '+previewCount+' nhân viên có '+info.label+' "'+oldValue+'" thành "'+newValue+'"?'))return;
@@ -716,12 +745,8 @@ async function bulkEmployeeFieldChange(){
   closeM();
   alert('Đã cập nhật '+Number(j.updated||0)+' nhân viên: '+info.label+' "'+oldValue+'" → "'+newValue+'".'+(j.warning?' '+j.warning:''));
   await load();
- }catch(e){
-  error.textContent=String(e?.message||'Không kết nối được máy chủ.');
-  button.disabled=false;button.textContent='Xác nhận cập nhật';
- }
+ }catch(e){error.textContent=String(e?.message||'Không kết nối được máy chủ.');button.disabled=false;button.textContent='Xác nhận cập nhật'}
 }
-
 function openDeleteAllEmployees(){
  if(D.me.role!=='admin')return;
  const total=emps().length+resigned().length,leaveTotal=(D.L||[]).length;
