@@ -569,6 +569,53 @@ Deno.serve(async req => {
       await audit(user.username, "maternity_restore", `${data.emp_id} - ${data.emp_name}: khôi phục nhân viên, hủy hiệu lực hồ sơ nghỉ sinh ${id}`);
       return reply({ ok: true, restored: data }, 200, origin);
     }
+    if (method === "GET" && route === "/api/org-chart") {
+      const { data, error } = await admin.from("org_chart_assignments")
+        .select("employee_id,manager_employee_id,position_title,department,sort_order,updated_at,updated_by")
+        .order("department").order("sort_order").order("employee_id");
+      if (error) throw error;
+      return reply({ rows: data || [] }, 200, origin);
+    }
+    if (method === "POST" && route === "/api/org-chart") {
+      requireRole(user, ["admin"]);
+      const body = await req.json().catch(() => ({}));
+      const employeeId = String(body.employee_id || "").trim();
+      const managerId = String(body.manager_employee_id || "").trim() || null;
+      const positionTitle = String(body.position_title || "").trim().slice(0, 120);
+      const department = String(body.department || "").trim().slice(0, 120);
+      const sortOrder = Number.isFinite(Number(body.sort_order)) ? Math.max(0, Math.min(999999, Math.trunc(Number(body.sort_order)))) : 0;
+      if (!employeeId) return fail("Vui lòng chọn nhân viên", 400, origin);
+      if (managerId === employeeId) return fail("Một nhân viên không thể quản lý chính mình", 400, origin);
+      const { data: employees, error: employeeError } = await admin.from("employees").select("id").eq("status", "active");
+      if (employeeError) throw employeeError;
+      const activeIds = new Set((employees || []).map((e: any) => String(e.id)));
+      if (!activeIds.has(employeeId)) return fail("Nhân viên không còn trạng thái đang làm", 400, origin);
+      if (managerId && !activeIds.has(managerId)) return fail("Người quản lý phải là nhân viên đang làm", 400, origin);
+      const { data: existing, error: existingError } = await admin.from("org_chart_assignments").select("employee_id,manager_employee_id");
+      if (existingError) throw existingError;
+      const managers = new Map((existing || []).map((r: any) => [String(r.employee_id), r.manager_employee_id ? String(r.manager_employee_id) : null]));
+      managers.set(employeeId, managerId);
+      let cursor: string | null = managerId;
+      const visited = new Set([employeeId]);
+      while (cursor) {
+        if (visited.has(cursor)) return fail("Thiết lập này tạo vòng lặp cấp quản lý. Hãy chọn người quản lý khác.", 409, origin);
+        visited.add(cursor);
+        cursor = managers.get(cursor) || null;
+      }
+      const row = {
+        employee_id: employeeId,
+        manager_employee_id: managerId,
+        position_title: positionTitle,
+        department,
+        sort_order: sortOrder,
+        updated_at: new Date().toISOString(),
+        updated_by: user.username,
+      };
+      const { error } = await admin.from("org_chart_assignments").upsert(row, { onConflict: "employee_id" });
+      if (error) throw error;
+      await audit(user.username, "org_chart_update", employeeId + (managerId ? " → " + managerId : " → cấp cao nhất") + " · " + department + " · " + positionTitle);
+      return reply({ ok: true, row }, 200, origin);
+    }
     if (method === "GET" && route === "/api/data") {
       const [a, r, leaveRows, maternityRows] = await Promise.all([
         admin.from("employees").select("*").eq("status", "active").order("id"),
