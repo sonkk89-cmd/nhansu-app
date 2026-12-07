@@ -188,7 +188,7 @@ function setEmployeeWorkShift(value){
  st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';
  if(['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)||st.checkins.work_shift!==st.ckWorkShift))loadCheckin(st.ckDate||TD);else render();
 }
-function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)){st.ckDate=odForm.date||TD;st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';if(!st.checkins||st.checkins.date!==st.ckDate||st.checkins.work_shift!==st.ckWorkShift)loadCheckin(st.ckDate)}}
+function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;if(i===13&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';if(i===13)orgTreeLoad();render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)){st.ckDate=odForm.date||TD;st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';if(!st.checkins||st.checkins.date!==st.ckDate||st.checkins.work_shift!==st.ckWorkShift)loadCheckin(st.ckDate)}}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
@@ -1222,7 +1222,7 @@ function orgTreeEmployeePool(){return emps().filter(e=>e&&e[0]&&e[1])}
 function orgTreeEmployeeMatches(q){
  const query=String(q||'').trim().toLocaleLowerCase('vi');
  if(!query)return [];
- return orgTreeEmployeePool().filter(e=>[e[0],e[1],e[6],e[7]].some(v=>String(v||'').toLocaleLowerCase('vi').includes(query))).slice(0,30);
+ return orgTreeEmployeePool().filter(e=>[e[0],e[1]].some(v=>String(v||'').toLocaleLowerCase('vi').includes(query))).slice(0,30);
 }
 function orgTreeEmployeeOptions(){
  return orgTreeEmployeePool().map(e=>'<option value="'+esc(e[1]+' · '+e[0])+'">'+esc('Mã NV: '+e[0])+'</option>').join('');
@@ -1243,7 +1243,12 @@ function orgTreeAddEmployee(){
   return;
  }
  if(!(parent.kind==='line'||parent.role==='Line'||String(parent.title||'').toLocaleLowerCase('vi')==='line')){
-  alert('Hãy chọn ô Line để thêm Leader/Support, hoặc chọn cấp phù hợp để thêm ô thủ công.');
+  const lineName=prompt('Ô đang chọn chưa phải Line. Nhập tên Line để tạo cấp trung gian trước:','');
+  if(lineName===null)return;
+  if(!lineName.trim()){alert('Bạn chưa nhập tên Line.');return}
+  const lineNode={id:'n'+Date.now(),parentId:parent.id,name:lineName.trim(),title:'Line',role:'Line',kind:'line'};
+  orgTreeNodes.push(lineNode);orgTreeSelected=lineNode.id;orgTreeSave();render();
+  alert('Đã tạo ô Line. Hãy nhập/chọn nhân viên và chức vụ rồi nhấn “Thêm nhân viên dưới ô chọn”.');
   return;
  }
  const node={id:'n'+Date.now(),parentId:parent.id,name:String(emp[1]||''),title:role,role:role,kind:'employee',empId:String(emp[0])};
@@ -1369,7 +1374,7 @@ async function save(ok){const b={adds:S.adds,res:S.res,restore:S.restore||[],lea
  if(err){const dup=/duplicate key|employees_pkey|employees_id_key/i.test(err),message=dup?'Mã NV đã tồn tại trong dữ liệu. Hãy kiểm tra mã nhân viên rồi thử lại.':'THẤT BẠI, chưa lưu: '+err;st.msg='!'+message;S={adds:[],res:{},leaves:[]};alert(message);await load();return}
  S={adds:[],res:{},leaves:[]};st.msg=ok||'Đã lưu vào máy chủ';await load()}
 async function load(){try{const r=await HRCloud.api('/api/data');if(r.status===401){location=window.HR_CONFIG.basePath+'login.html';return}if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'HTTP '+r.status)}D=await r.json();if(!Array.isArray(D.M))D.M=[];if(Array.isArray(D.L))D.L=D.L.map(x=>{if(Array.isArray(x)&&x[7])x[7]=String(x[7]).slice(0,10);return x});$('me').textContent=D.me.name+' ('+D.me.role+')';render();if(['admin','editor'].includes(D.me.role))await loadOneDayWorkers(false)}catch(e){$('sub').textContent='Lỗi tải dữ liệu từ máy chủ: '+String(e?.message||e||'Lỗi không xác định')}}
-function render(){if(tab===7&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===8&&D.me.role!=='admin')tab=0;if(tab===11&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===12&&!['admin','editor'].includes(D.me.role))tab=0;$('app').className=tab===0?'overview':tab===1?'employees-page':tab===13?'org-chart-page':'';$('nav').innerHTML=TABS.map((t,i)=>(i===7&&!['admin','editor'].includes(D.me.role))||(i===8&&D.me.role!=='admin')||(i===11&&!['admin','editor'].includes(D.me.role))||(i===12&&!['admin','editor'].includes(D.me.role))?'':`<button class="${i===tab?'on':''}" onclick="setTab(${i})">${t}</button>`).join('');
+function render(){if(tab===7&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===8&&D.me.role!=='admin')tab=0;if(tab===11&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===12&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===13&&!['admin','editor'].includes(D.me.role))tab=0;if(tab===13&&!orgTreeNodes.length)orgTreeLoad();$('app').className=tab===0?'overview':tab===1?'employees-page':tab===13?'org-chart-page':'';$('nav').innerHTML=TABS.map((t,i)=>(i===7&&!['admin','editor'].includes(D.me.role))||(i===8&&D.me.role!=='admin')||(i===11&&!['admin','editor'].includes(D.me.role))||(i===12&&!['admin','editor'].includes(D.me.role))?'':`<button class="${i===tab?'on':''}" onclick="setTab(${i})">${t}</button>`).join('');
  $('sub').textContent='Dữ liệu trực tiếp · '+emps().length+' đang làm · '+resigned().length+' đã nghỉ việc · '+(D.L||[]).length+' lượt nghỉ đã tải';
  const keep=window.scrollY;$('app').innerHTML=(tab===13?'': '<div class="tb" style="justify-content:flex-end"><button class="b g" onclick="exportTabXlsx()">Xuất Excel tab này</button></div>')+[vOverview,vEmployees,vLine,vLeader,vType,vLeave,vResign,vManage,vAdmin,vTopLeave,vCalendar,vOneDay,vPairedCheckins,vOrgChart][tab]();}
 load();setInterval(()=>{if(!document.activeElement.matches('input,select'))load()},60000);
