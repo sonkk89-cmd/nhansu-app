@@ -77,43 +77,32 @@ main#app.employees-page{max-width:1500px;width:100%;padding-left:8px;padding-rig
  #app.employees-page table{min-width:1280px}
 }
 
-/* Org Chart - modern organization hierarchy */
+/* Org Chart - editable Excel-style hierarchy tree */
 .org-wrap{display:grid;gap:12px}
 .org-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.org-toolbar input,.org-toolbar select{min-width:180px}
-.org-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.org-stat{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:12px}
-.org-stat b{display:block;font-size:22px;color:var(--pr)}
-.org-editor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}
-.org-editor label{font-size:11px;font-weight:700;color:var(--mu);display:grid;gap:4px}
-.org-editor input,.org-editor select{width:100%}
-.org-tree{overflow:auto hidden;padding:26px 18px 30px;background:#fff;border:1px solid var(--bd);border-radius:12px;min-height:180px}
-.org-tree-root,.org-tree ul{display:flex;justify-content:center;position:relative;list-style:none;margin:0;padding:20px 0 0;gap:10px;width:max-content;min-width:100%}
-.org-tree-root{padding-top:0}
-.org-tree li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px 5px 0;flex:0 0 auto}
-.org-tree-root>li{padding-top:0}
-.org-tree li::before,.org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:20px;border-top:1.5px solid #91a8bd}
-.org-tree li::after{right:auto;left:50%;border-left:1.5px solid #91a8bd}
+.org-toolbar .b{white-space:nowrap}
+.org-tree{overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:12px;min-height:340px;padding:28px 24px}
+.org-tree ul{padding-top:26px;position:relative;display:flex;justify-content:center;gap:18px;margin:0;list-style:none}
+.org-tree li{list-style:none;text-align:center;position:relative;padding:26px 7px 0;display:flex;flex-direction:column;align-items:center}
+.org-tree li::before,.org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:26px;border-top:2px solid #9aafc4}
+.org-tree li::after{right:auto;left:50%;border-left:2px solid #9aafc4}
 .org-tree li:only-child::before,.org-tree li:only-child::after{display:none}
 .org-tree li:only-child{padding-top:0}
 .org-tree li:first-child::before,.org-tree li:last-child::after{border:0}
-.org-tree li:last-child::before{border-right:1.5px solid #91a8bd;border-radius:0 5px 0 0}
-.org-tree li:first-child::after{border-radius:5px 0 0 0}
-.org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:20px;border-left:1.5px solid #91a8bd}
-.org-tree-root>li::before,.org-tree-root>li::after{display:none}
-.org-node{position:relative;display:flex;align-items:center;gap:7px;width:158px;min-height:52px;padding:6px 8px;background:#285b91;color:#fff;border:1px solid #1d4d80;border-radius:3px;box-shadow:0 2px 5px rgba(20,48,78,.16);text-align:left}
-.org-node.depth-0{background:#214f80;border-color:#173f6a}
-.org-node.depth-1{background:#2d639b}
-.org-node.depth-2{background:#376fa7}
-.org-node.depth-3{background:#477eaf}
-.org-avatar{width:34px;height:38px;flex:none;border-radius:2px;display:grid;place-items:center;background:#e8f0fa;color:#1e50a2;font-weight:800;font-size:14px;border:1px solid rgba(255,255,255,.65)}
-.org-node-copy{min-width:0;display:grid;gap:3px}
-.org-node-name{font-weight:750;font-size:11px;line-height:1.2;overflow-wrap:anywhere;color:#fff}
-.org-node-meta{font-size:9px;line-height:1.2;color:#e4eef8;overflow-wrap:anywhere}
-.org-node-count{position:absolute;right:3px;top:-8px;border-radius:9px;background:#f0a44b;color:#fff;font-size:9px;padding:2px 5px}
-.org-empty{padding:22px;text-align:center;border:1px dashed var(--bd);border-radius:10px;color:var(--mu);background:#fff}
-@media(max-width:760px){.org-editor{grid-template-columns:1fr 1fr}.org-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.org-stat{padding:8px}.org-stat b{font-size:18px}.org-toolbar input,.org-toolbar select{min-width:130px;flex:1}.org-tree{padding:20px 12px}}
-@media(max-width:420px){.org-editor{grid-template-columns:1fr}.org-node{width:145px}}
+.org-tree li:last-child::before{border-right:2px solid #9aafc4;border-radius:0 6px 0 0}
+.org-tree li:first-child::after{border-radius:6px 0 0 0}
+.org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:26px;border-left:2px solid #9aafc4}
+.org-tree>.org-root{padding-top:0}
+.org-tree>.org-root>li{padding-top:0}
+.org-tree>.org-root>li::before,.org-tree>.org-root>li::after{display:none}
+.org-tree-node{width:174px;min-height:68px;padding:9px 10px;border:1px solid #b7cce1;border-top:4px solid #2d68a3;border-radius:7px;background:#f4f8fd;color:#173b61;box-shadow:0 2px 7px #173b6115;cursor:pointer;display:grid;gap:4px;text-align:center;position:relative}
+.org-tree-node:hover{border-color:#2d68a3;box-shadow:0 3px 12px #173b6125}
+.org-tree-node.selected{outline:3px solid #f0a43b;border-color:#1e50a2;background:#eaf3ff}
+.org-tree-node strong{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.org-tree-node small{font-size:10px;color:#61758b;overflow-wrap:anywhere}
+.org-tree-hint{font-size:12px;color:var(--mu)}
+.org-tree-empty{padding:40px 18px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:10px}
+@media(max-width:600px){.org-tree{padding:20px 12px}.org-tree ul{gap:8px}.org-tree li{padding-left:3px;padding-right:3px}.org-tree-node{width:150px;min-height:62px;padding:8px}}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
@@ -139,7 +128,7 @@ const PAIR_COLUMNS=[
 const PAIR_HEADERS=PAIR_COLUMNS.map(c=>c.head);
 let PAIRED={from:TD,to:TD,rows:null,total:0,loading:false,error:'',uploadError:'',source:'excel',groups:['A','C','HC'],workShift:'',search:'',searchTimer:null,searchComposing:false,newcomersOpen:false,newcomerExportRows:[]};
 let identityCards=[],identityCardsLoaded=false,identitySyncBusy=false;
-let orgChartRows=[],orgChartLoaded=false,orgChartBusy=false; 
+let orgTreeNodes=[],orgTreeSelected='';
 async function loadIdentityCards(){
  if(!['admin','editor'].includes(D.me.role))return;
  try{const r=await HRCloud.api('/api/erp/identity-cards');const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không tải được CCCD');identityCards=Array.isArray(j.rows)?j.rows:[];identityCardsLoaded=true;st.identityError='';render();}
@@ -196,7 +185,7 @@ function setEmployeeWorkShift(value){
  st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';
  if(['admin','editor'].includes(D.me.role)&&(!st.checkins||st.checkins.date!==(st.ckDate||TD)||st.checkins.work_shift!==st.ckWorkShift))loadCheckin(st.ckDate||TD);else render();
 }
-function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===13&&!orgChartLoaded)loadOrgChart();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)){st.ckDate=odForm.date||TD;st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';if(!st.checkins||st.checkins.date!==st.ckDate||st.checkins.work_shift!==st.ckWorkShift)loadCheckin(st.ckDate)}}
+function setTab(i){if(i===7&&!['admin','editor'].includes(D.me.role))return;if(i===11&&!['admin','editor'].includes(D.me.role))return;if(i===12&&!['admin','editor'].includes(D.me.role))return;tab=i;st.msg='';render();if(i===8)loadAdmin();if(i===1&&['admin','editor'].includes(D.me.role)&&!identityCardsLoaded)loadIdentityCards();if(i===11&&['admin','editor'].includes(D.me.role)&&!ODW.loaded)loadOneDayWorkers();if(i===1&&['admin','editor'].includes(D.me.role)){st.ckDate=odForm.date||TD;st.ckWorkShift=st.empWorkShift==='Ca đêm'?'night':'day';if(!st.checkins||st.checkins.date!==st.ckDate||st.checkins.work_shift!==st.ckWorkShift)loadCheckin(st.ckDate)}}
 function go(k,v){st[k]=v;render()}
 function inp(k,v){st[k]=v;const p=document.activeElement.selectionStart;render();const el=document.querySelector('[data-k="'+k+'"]');if(el){el.focus();try{el.setSelectionRange(p,p)}catch(e){}}}
 
@@ -1195,55 +1184,70 @@ async function exportXlsx(){const wb=XLSX.utils.book_new(),A=(h,r)=>XLSX.utils.a
  XLSX.writeFile(wb,'bao_cao_nhan_su.xlsx')}
 const ROLEL={admin:'Quản trị (toàn quyền)',editor:'Nhập liệu',production_editor:'Nhập Sản xuất',viewer:'Chỉ xem'},ACTL={employee_edit:'Sửa thông tin nhân viên',employee_delete:'Xóa nhân viên',employee_delete_all:'Xóa toàn bộ nhân viên',add_employee:'Thêm nhân viên',resign:'Nghỉ việc',restore:'Khôi phục',leave:'Ghi nghỉ',delete_leave:'Xóa nghỉ',user_save:'Lưu tài khoản',user_delete:'Xóa tài khoản',import:'Nhập từ Excel',system_reset:'Xây lại dữ liệu nhân sự',maternity_leave:'Ghi nhận nghỉ sinh',one_day_worker_create:'Thêm NV 1 ngày',one_day_worker_update:'Sửa NV 1 ngày',one_day_worker_delete:'Xóa NV 1 ngày'};
 
-async function loadOrgChart(){
- orgChartBusy=true;render();
- try{const r=await HRCloud.api('/api/org-chart');const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không tải được sơ đồ tổ chức');orgChartRows=Array.isArray(j.rows)?j.rows:[];orgChartLoaded=true;st.orgError='';}
- catch(e){st.orgError=String(e?.message||e)}
- finally{orgChartBusy=false;render()}
-}
-function orgRoleKey(v){return String(v||'').trim().toLocaleLowerCase('vi').replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ')}
-function orgEmployees(){const allowed=new Set(['support','leader','shift leader','part leader','non-part leader-group ld']);return emps().filter(e=>allowed.has(orgRoleKey(orgAssignment(e[0]).position_title||e[7]))).slice().sort((a,b)=>String(a[1]||'').localeCompare(String(b[1]||''),'vi'))}
-function orgAssignment(id){return orgChartRows.find(x=>String(x.employee_id)===String(id))||{}}
-function orgPick(id){
- st.orgPick=String(id||'');const e=orgEmployees().find(x=>String(x[0])===st.orgPick),a=orgAssignment(st.orgPick);
- st.orgManager=a.manager_employee_id||'';st.orgTitle=a.position_title??(e?.[7]||'');st.orgDepartment=a.department??(e?.[6]||'');st.orgOrder=a.sort_order??0;render();
-}
-async function saveOrgAssignment(){
- if(D.me.role!=='admin'||orgChartBusy)return;
- const id=String(st.orgPick||'').trim(),manager=String($('orgManager')?.value||'').trim(),title=String($('orgTitle')?.value||'').trim(),department=String($('orgDepartment')?.value||'').trim(),order=Number($('orgOrder')?.value||0);
- if(!id){alert('Hãy chọn nhân viên cần thiết lập');return}
- orgChartBusy=true;render();
+const ORG_TREE_KEY='nhansu_org_tree_v1';
+function orgTreeLoad(){
  try{
-  const r=await HRCloud.api('/api/org-chart',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:id,manager_employee_id:manager||null,position_title:title,department,sort_order:order})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Không lưu được thiết lập');
-  const row=j.row||{employee_id:id,manager_employee_id:manager||null,position_title:title,department,sort_order:order};
-  orgChartRows=orgChartRows.filter(x=>String(x.employee_id)!==id).concat(row);st.orgError='';st.orgMessage='Đã lưu sơ đồ cho '+id+'.';
- }catch(e){st.orgError=String(e?.message||e);st.orgMessage=''}
- finally{orgChartBusy=false;render()}
+  const saved=JSON.parse(localStorage.getItem(ORG_TREE_KEY)||'null');
+  if(Array.isArray(saved)&&saved.length){orgTreeNodes=saved;orgTreeSelected=String(saved[0].id||'');}
+  else{orgTreeNodes=[{id:'root',parentId:null,name:'Tổ chức',title:'Cấp cao nhất'}];orgTreeSelected='root';orgTreeSave();}
+ }catch(e){orgTreeNodes=[{id:'root',parentId:null,name:'Tổ chức',title:'Cấp cao nhất'}];orgTreeSelected='root';}
 }
-function orgNodeHtml(e,children,depth=0,seen=new Set()){
- const id=String(e[0]),a=orgAssignment(id),name=String(e[1]||id),title=a.position_title||e[7]||'Chưa thiết lập chức vụ',unit=a.department||e[6]||'Chưa phân bộ phận';
- if(seen.has(id))return '';
- const next=new Set(seen);next.add(id);
- const kids=children.get(id)||[];
- return '<li><div class="org-node depth-'+Math.min(depth,3)+'"><div class="org-avatar">'+esc(name.trim().split(/\s+/).slice(-1)[0].slice(0,1).toUpperCase())+'</div><div class="org-node-copy"><div class="org-node-name">'+esc(name)+'</div><div class="org-node-meta">'+esc(title)+' · '+esc(unit)+'<br>'+esc(id)+'</div></div>'+(kids.length?'<span class="org-node-count">'+kids.length+'</span>':'')+'</div>'+(kids.length?'<ul>'+kids.map(k=>orgNodeHtml(k,children,depth+1,next)).join('')+'</ul>':'')+'</li>';
+function orgTreeSave(){
+ try{localStorage.setItem(ORG_TREE_KEY,JSON.stringify(orgTreeNodes));return true}
+ catch(e){alert('Không thể lưu sơ đồ trên trình duyệt: '+String(e?.message||e));return false}
+}
+function orgTreeChildren(parentId){return orgTreeNodes.filter(n=>String(n.parentId||'')===String(parentId||''))}
+function orgTreeRenderNode(node){
+ const kids=orgTreeChildren(node.id),selected=String(orgTreeSelected)===String(node.id);
+ return '<li><div class="org-tree-node '+(selected?'selected':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+'</small></div>'+(kids.length?'<ul>'+kids.map(orgTreeRenderNode).join('')+'</ul>':'')+'</li>';
+}
+function orgTreeSelect(id){orgTreeSelected=String(id);render()}
+function orgTreeAddRoot(){
+ const name=prompt('Tên ô cấp cao nhất:','Đơn vị / Bộ phận');if(name===null)return;
+ const node={id:'n'+Date.now(),parentId:null,name:name.trim()||'Đơn vị mới',title:''};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
+}
+function orgTreeAddChild(){
+ const p=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));if(!p){alert('Hãy chọn một ô trên sơ đồ trước.');return}
+ const name=prompt('Tên cấp dưới:','Tên nhân viên / chức vụ');if(name===null)return;
+ const title=prompt('Chức vụ / ghi chú (có thể để trống):','');if(title===null)return;
+ const node={id:'n'+Date.now(),parentId:p.id,name:name.trim()||'Ô mới',title:title.trim()};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
+}
+function orgTreeAddPeer(){
+ const p=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));if(!p){alert('Hãy chọn một ô trên sơ đồ trước.');return}
+ const name=prompt('Tên ô đồng cấp:','Tên nhân viên / chức vụ');if(name===null)return;
+ const title=prompt('Chức vụ / ghi chú (có thể để trống):','');if(title===null)return;
+ const node={id:'n'+Date.now(),parentId:p.parentId??null,name:name.trim()||'Ô mới',title:title.trim()};orgTreeNodes.push(node);orgTreeSelected=node.id;orgTreeSave();render();
+}
+function orgTreeEdit(){
+ const n=orgTreeNodes.find(x=>String(x.id)===String(orgTreeSelected));if(!n){alert('Hãy chọn một ô cần sửa.');return}
+ const name=prompt('Sửa tên:',n.name||'');if(name===null)return;
+ const title=prompt('Sửa chức vụ / ghi chú:',n.title||'');if(title===null)return;
+ n.name=name.trim()||'Chưa đặt tên';n.title=title.trim();orgTreeSave();render();
+}
+function orgTreeDelete(){
+ const n=orgTreeNodes.find(x=>String(x.id)===String(orgTreeSelected));if(!n){alert('Hãy chọn một ô cần xóa.');return}
+ if(!confirm('Xóa ô "'+n.name+'" và toàn bộ các cấp bên dưới?'))return;
+ const remove=new Set([String(n.id)]);let changed=true;
+ while(changed){changed=false;orgTreeNodes.forEach(x=>{if(remove.has(String(x.parentId))&&!remove.has(String(x.id))){remove.add(String(x.id));changed=true}})}
+ orgTreeNodes=orgTreeNodes.filter(x=>!remove.has(String(x.id)));orgTreeSelected=orgTreeNodes[0]?.id||'';orgTreeSave();render();
+}
+function orgTreeExport(){
+ const blob=new Blob([JSON.stringify(orgTreeNodes,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='so-do-to-chuc.json';a.click();URL.revokeObjectURL(url);
+}
+function orgTreeImport(input){
+ const file=input.files?.[0];if(!file)return;const reader=new FileReader();
+ reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!Array.isArray(data)||data.some(n=>!n.id||typeof n.name!=='string'))throw new Error('Cấu trúc file không hợp lệ');orgTreeNodes=data;orgTreeSelected=data[0]?.id||'';orgTreeSave();render()}catch(e){alert('Không nhập được sơ đồ: '+String(e?.message||e))}};
+ reader.readAsText(file);input.value='';
 }
 function vOrgChart(){
- const employees=orgEmployees(),q=nz(st.orgSearch||''),units=[...new Set(employees.map(e=>orgAssignment(e[0]).department||e[6]||'Chưa phân bộ phận'))].sort((a,b)=>a.localeCompare(b,'vi'));
- const unit=st.orgUnit||'',filtered=employees.filter(e=>{const a=orgAssignment(e[0]),u=a.department||e[6]||'Chưa phân bộ phận';return (!unit||u===unit)&&(!q||nz([e[0],e[1],e[7],e[6],a.position_title,a.department].join(' ')).includes(q))});
- const ids=new Set(filtered.map(e=>String(e[0]))),children=new Map(),roots=[];
- filtered.forEach(e=>{const id=String(e[0]),m=String(orgAssignment(id).manager_employee_id||'');if(m&&ids.has(m)){if(!children.has(m))children.set(m,[]);children.get(m).push(e)}else roots.push(e)});
- const sort=(a,b)=>Number(orgAssignment(a[0]).sort_order||0)-Number(orgAssignment(b[0]).sort_order||0)||String(a[1]).localeCompare(String(b[1]),'vi');
- roots.sort(sort);children.forEach(a=>a.sort(sort));
- const assigned=filtered.filter(e=>orgChartRows.some(x=>String(x.employee_id)===String(e[0]))).length;
- const picker=employees.map(e=>'<option value="'+esc(e[0])+'" '+(String(e[0])===String(st.orgPick||'')?'selected':'')+'>'+esc(e[1]+' · '+e[0])+'</option>').join('');
- const managerOpts='<option value="">Không có / Cấp cao nhất</option>'+employees.filter(e=>String(e[0])!==String(st.orgPick||'')).map(e=>'<option value="'+esc(e[0])+'" '+(String(e[0])===String(st.orgManager||'')?'selected':'')+'>'+esc(e[1]+' · '+e[0])+'</option>').join('');
+ if(!orgTreeNodes.length)orgTreeLoad();
+ const roots=orgTreeNodes.filter(n=>!n.parentId);
+ const selected=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));
  return '<div class="org-wrap">'+
- '<div class="card" style="background:linear-gradient(120deg,#173f72,#2871bd);color:#fff;border:0"><div style="font-size:11px;opacity:.8;letter-spacing:.08em;font-weight:700">HUMAN RESOURCES · ORGANIZATION</div><h2 style="margin:3px 0 2px;font-size:21px;color:#fff">Sơ đồ tổ chức</h2><div style="font-size:12px;color:#dcecff">Quản lý cơ cấu và tuyến báo cáo trực tiếp của nhân viên</div></div>'+
- '<div class="org-stats"><div class="org-stat"><span class="k">Nhân viên đang làm</span><b>'+employees.length+'</b></div><div class="org-stat"><span class="k">Đã thiết lập sơ đồ</span><b>'+assigned+'</b></div><div class="org-stat"><span class="k">Chưa thiết lập</span><b>'+(employees.length-assigned)+'</b></div></div>'+
- (D.me.role==='admin'?'<div class="card"><div class="tb" style="justify-content:space-between"><h3 style="margin:0">Thiết lập quan hệ quản lý</h3><span class="tag">Chỉ Admin</span></div><div class="org-editor"><label>Nhân viên<select id="orgEmployee" onchange="orgPick(this.value)"><option value="">-- Chọn nhân viên --</option>'+picker+'</select></label><label>Người quản lý trực tiếp<select id="orgManager">'+managerOpts+'</select></label><label>Chức vụ<input id="orgTitle" maxlength="120" value="'+esc(st.orgTitle||'')+'" placeholder="Ví dụ: Leader / Tổ trưởng"></label><label>Phòng ban / Line<input id="orgDepartment" maxlength="120" value="'+esc(st.orgDepartment||'')+'" placeholder="Ví dụ: Block 3C / Line 1"></label><label>Thứ tự hiển thị<input id="orgOrder" type="number" min="0" value="'+esc(st.orgOrder??0)+'"></label><div><button class="b" style="width:100%" onclick="saveOrgAssignment()" '+(orgChartBusy?'disabled':'')+'>'+(orgChartBusy?'Đang lưu…':'Lưu thiết lập')+'</button></div></div><p class="note">Chọn nhân viên, gán người quản lý trực tiếp và nhập chức vụ/đơn vị. Để trống người quản lý nếu đây là cấp cao nhất. Hệ thống sẽ chặn quan hệ tạo vòng lặp.</p>'+(st.orgMessage?'<div class="msg">'+esc(st.orgMessage)+'</div>':'')+(st.orgError?'<div class="msg e">'+esc(st.orgError)+'</div>':'')+'</div>':'')+
- '<div class="card"><div class="org-toolbar"><input placeholder="Tìm tên, mã NV, chức vụ..." value="'+esc(st.orgSearch||'')+'" oninput="st.orgSearch=this.value;render()"><select onchange="st.orgUnit=this.value;render()"><option value="">Tất cả phòng ban / line</option>'+units.map(u=>'<option value="'+esc(u)+'" '+(u===unit?'selected':'')+'>'+esc(u)+'</option>').join('')+'</select><button class="b g" onclick="loadOrgChart()">Làm mới</button></div><p class="note">Sơ đồ được xây dựng theo người quản lý trực tiếp do Admin thiết lập. Nhân viên chưa được gán quản lý sẽ nằm ở cấp gốc.</p></div>'+
- (orgChartBusy&&!orgChartLoaded?'<div class="org-empty">Đang tải dữ liệu sơ đồ tổ chức…</div>':filtered.length?'<div class="org-tree"><ul class="org-tree-root">'+roots.map(e=>orgNodeHtml(e,children)).join('')+'</ul></div>':'<div class="org-empty">'+(st.orgError?'Không tải được dữ liệu: '+esc(st.orgError):'Không có nhân viên phù hợp với bộ lọc.')+'</div>')+
+ '<div class="card" style="background:linear-gradient(120deg,#173f72,#2871bd);color:#fff;border:0"><div style="font-size:11px;opacity:.8;letter-spacing:.08em;font-weight:700">HUMAN RESOURCES · ORGANIZATION</div><h2 style="margin:3px 0 2px;font-size:21px;color:#fff">Sơ đồ tổ chức</h2><div style="font-size:12px;color:#dcecff">Tự tạo và sắp xếp các cấp như Org Chart trong Excel</div></div>'+
+ '<div class="card"><div class="org-toolbar"><button class="b" onclick="orgTreeAddRoot()">＋ Thêm ô gốc</button><button class="b" onclick="orgTreeAddChild()" '+(!selected?'disabled':'')+'>＋ Thêm cấp dưới</button><button class="b g" onclick="orgTreeAddPeer()" '+(!selected?'disabled':'')+'>＋ Thêm đồng cấp</button><button class="b g" onclick="orgTreeEdit()" '+(!selected?'disabled':'')+'>Sửa ô chọn</button><button class="b g" onclick="orgTreeDelete()" '+(!selected?'disabled':'')+'>Xóa ô chọn</button><button class="b g" onclick="orgTreeExport()">Xuất sơ đồ</button><label class="b g" style="cursor:pointer">Nhập sơ đồ<input type="file" accept=".json,application/json" style="display:none" onchange="orgTreeImport(this)"></label></div><p class="org-tree-hint">Chọn một ô rồi thêm cấp dưới hoặc đồng cấp. Sơ đồ tự lưu trên trình duyệt này. Nên xuất file JSON để sao lưu hoặc chuyển sang thiết bị khác.</p><div class="note">Đang chọn: '+(selected?'<b>'+esc(selected.name)+'</b>':'Chưa chọn ô')+' · '+orgTreeNodes.length+' ô trong sơ đồ</div></div>'+
+ '<div class="org-tree">'+(roots.length?'<ul class="org-root">'+roots.map(orgTreeRenderNode).join('')+'</ul>':'<div class="org-tree-empty">Sơ đồ đang trống. Nhấn “Thêm ô gốc” để bắt đầu.</div>')+'</div>'+
  '</div>';
 }
 function setPermBox(u,k,v){
