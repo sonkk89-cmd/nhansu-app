@@ -96,27 +96,34 @@ main#app.org-chart-page{width:100%;max-width:none;margin:0;padding:8px 10px}
 .org-employee-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .org-employee-tools input{width:min(340px,100%);min-width:210px}
 .org-tree{overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:12px;min-height:calc(100vh - 330px);width:100%;padding:24px 18px}
-.org-tree ul{padding-top:24px;position:relative;display:flex;justify-content:center;gap:14px;margin:0;list-style:none}
-.org-tree li{list-style:none;text-align:center;position:relative;padding:24px 5px 0;display:flex;flex-direction:column;align-items:center}
-.org-tree li::before,.org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:24px;border-top:2px solid #9aafc4}
-.org-tree li::after{right:auto;left:50%;border-left:2px solid #9aafc4}
+.org-tree ul{padding:24px 0 0;position:relative;display:flex;justify-content:center;gap:0;margin:0;list-style:none}
+.org-tree li{list-style:none;text-align:center;position:relative;padding:24px 12px 0;display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
+.org-tree li::before,.org-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:24px;border-top:2px solid #8fa6bd}
+.org-tree li::after{right:auto;left:50%;border-left:2px solid #8fa6bd}
 .org-tree li:only-child::before,.org-tree li:only-child::after{display:none}
 .org-tree li:only-child{padding-top:0}
-.org-tree li:first-child::before,.org-tree li:last-child::after{border:0}
-.org-tree li:last-child::before{border-right:2px solid #9aafc4;border-radius:0 6px 0 0}
-.org-tree li:first-child::after{border-radius:6px 0 0 0}
-.org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:24px;border-left:2px solid #9aafc4}
+.org-tree li:first-child::before{border:0}
+.org-tree li:last-child::after{border:0}
+.org-tree li:last-child::before{border-right:2px solid #8fa6bd}
+.org-tree ul::before{content:"";position:absolute;top:0;left:50%;height:24px;border-left:2px solid #8fa6bd}
+.org-tree li>ul{align-self:center}
+.org-tree li>ul>li{min-width:178px}
+.org-tree li>ul>li>.org-tree-node{flex:none}
 .org-tree>.org-root{padding-top:0}
 .org-tree>.org-root>li{padding-top:0}
 .org-tree>.org-root>li::before,.org-tree>.org-root>li::after{display:none}
 .org-tree-node{width:154px;min-height:64px;padding:8px 8px;border:1px solid #b7cce1;border-top:4px solid #2d68a3;border-radius:7px;background:#f4f8fd;color:#173b61;box-shadow:0 2px 7px #173b6115;cursor:pointer;display:grid;gap:4px;text-align:center;position:relative}
 .org-tree-node:hover{border-color:#2d68a3;box-shadow:0 3px 12px #173b6125}
 .org-tree-node.selected{outline:3px solid #f0a43b;border-color:#1e50a2;background:#eaf3ff}
+.org-tree-node.unappointed{background:#fff2a8;border-color:#d6a800;border-top-color:#e0a000;color:#624800;box-shadow:0 2px 7px #8a650022}
+.org-tree-node.unappointed small{color:#765d16}
+.org-unappointed-legend{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
+.org-unappointed-legend i{display:inline-block;width:16px;height:12px;border:1px solid #d6a800;border-radius:3px;background:#fff2a8}
 .org-tree-node strong{font-size:11.5px;line-height:1.3;overflow-wrap:anywhere}
 .org-tree-node small{font-size:9.5px;color:#61758b;overflow-wrap:anywhere}
 .org-tree-hint{font-size:12px;color:var(--mu)}
 .org-tree-empty{padding:40px 18px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:10px}
-@media(max-width:600px){main#app.org-chart-page{padding:6px}.org-tree{padding:16px 8px;min-height:calc(100vh - 300px)}.org-tree ul{gap:7px}.org-tree li{padding-left:2px;padding-right:2px}.org-tree-node{width:138px;min-height:58px;padding:7px}}
+@media(max-width:600px){main#app.org-chart-page{padding:6px}.org-tree{padding:16px 8px;min-height:calc(100vh - 300px)}.org-tree ul{gap:0}.org-tree li{padding-left:8px;padding-right:8px}.org-tree-node{width:138px;min-height:58px;padding:7px}}
 
 /* HR: mở rộng toàn bộ các tab theo chiều rộng màn hình */
 .topbar-in{width:100%;max-width:none;margin:0;padding-left:20px;padding-right:20px}
@@ -1351,7 +1358,13 @@ function orgTreeRenderNode(node,path=new Set(),depth=0){
  const nextPath=new Set(path);nextPath.add(id);
  const kids=orgTreeChildren(node.id).filter(x=>!nextPath.has(String(x?.id??'')));
  const meta=(node.lineName?'Line: '+node.lineName+' · ':'')+(node.empId?'Mã NV: '+node.empId:'');
- return '<li><div class="org-tree-node '+(selected?'selected':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+(meta?' · '+esc(meta):'')+'</small></div>'+(kids.length?'<ul>'+kids.map(x=>orgTreeRenderNode(x,nextPath,depth+1)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="org-tree-node '+(selected?'selected ':'')+(node.unappointed?'unappointed':'')+'" onclick="orgTreeSelect(\''+esc(node.id)+'\')"><strong>'+esc(node.name||'Chưa đặt tên')+'</strong><small>'+esc(node.title||'')+(meta?' · '+esc(meta):'')+(node.unappointed?' · CHƯA ĐƯỢC BỔ NHIỆM':'')+'</small></div>'+(kids.length?'<ul>'+kids.map(x=>orgTreeRenderNode(x,nextPath,depth+1)).join('')+'</ul>':'')+'</li>';
+}
+function orgTreeToggleUnappointed(){
+ const node=orgTreeNodes.find(n=>String(n.id)===String(orgTreeSelected));
+ if(!node){alert('Hãy chọn ô cần đánh dấu trên sơ đồ trước.');return}
+ node.unappointed=!node.unappointed;
+ orgTreeSave();render();
 }
 function orgTreeSelect(id){orgTreeSelected=String(id);orgTreeSave();render()}
 function orgTreeAddRoot(){
@@ -1438,9 +1451,9 @@ function vOrgChart(){
  const roles=['Shift Leader','Leader','Support','Part Leader','Non - Part Leader','Group LD'];
  return '<div class="org-wrap">'+
  '<div class="card" style="background:linear-gradient(120deg,#173f72,#2871bd);color:#fff;border:0"><div style="font-size:11px;opacity:.8;letter-spacing:.08em;font-weight:700">HUMAN RESOURCES · ORGANIZATION</div><h2 style="margin:3px 0 2px;font-size:21px;color:#fff">Sơ đồ tổ chức</h2><div style="font-size:12px;color:#dcecff">Tự tạo các nhánh; tên nhân viên có gợi ý Tên và Mã NV từ DS nhân viên</div></div>'+
- '<div class="card"><div class="org-toolbar"><button class="b" onclick="orgTreeAddRoot()">＋ Thêm ô gốc</button><button class="b" onclick="orgTreeAddChild()" '+(!selected?'disabled':'')+'>＋ Thêm ô thủ công</button><button class="b g" onclick="orgTreeAddPeer()" '+(!selected?'disabled':'')+'>＋ Thêm đồng cấp</button><button class="b g" onclick="orgTreeEdit()" '+(!selected?'disabled':'')+'>Sửa ô chọn</button><button class="b g" onclick="orgTreeDelete()" '+(!selected?'disabled':'')+'>Xóa ô chọn</button><button class="b g" onclick="orgTreeExport()">Xuất sơ đồ</button><label class="b g" style="cursor:pointer">Nhập sơ đồ<input type="file" accept=".json,application/json" style="display:none" onchange="orgTreeImport(this)"></label></div>'+
+ '<div class="card"><div class="org-toolbar"><button class="b" onclick="orgTreeAddRoot()">＋ Thêm ô gốc</button><button class="b" onclick="orgTreeAddChild()" '+(!selected?'disabled':'')+'>＋ Thêm ô thủ công</button><button class="b g" onclick="orgTreeAddPeer()" '+(!selected?'disabled':'')+'>＋ Thêm đồng cấp</button><button class="b g" onclick="orgTreeEdit()" '+(!selected?'disabled':'')+'>Sửa ô chọn</button><button class="b g" style="background:#fff2a8;color:#624800;border-color:#d6a800" onclick="orgTreeToggleUnappointed()" '+(!selected?'disabled':'')+'>'+(selected&&selected.unappointed?'Bỏ màu vàng':'Tô vàng · Chưa bổ nhiệm')+'</button><button class="b g" onclick="orgTreeDelete()" '+(!selected?'disabled':'')+'>Xóa ô chọn</button><button class="b g" onclick="orgTreeExport()">Xuất sơ đồ</button><label class="b g" style="cursor:pointer">Nhập sơ đồ<input type="file" accept=".json,application/json" style="display:none" onchange="orgTreeImport(this)"></label></div>'+
  '<div class="org-employee-tools"><input id="orgEmployeeSearch" list="orgEmployeeList" placeholder="Nhập tên hoặc mã NV để tìm trong DS nhân viên" autocomplete="off"><datalist id="orgEmployeeList">'+orgTreeEmployeeOptions()+'</datalist><select id="orgEmployeeRole">'+roles.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('')+'</select><button class="b" onclick="orgTreeAddEmployee()" '+(!selected?'disabled':'')+'>＋ Thêm nhân viên ở ô đang chọn</button></div>'+
- '<p class="org-tree-hint">Chọn Shift Leader rồi nhấn “Thêm ô thủ công” để nhập tên Line. Sau đó chọn ô Line để thêm nhân viên và chức vụ. Ô nhập nhân viên chỉ gợi ý Tên và Mã NV; bạn tự chọn người và tự tạo các nhánh.</p><div class="note">Đồng bộ: <b>'+esc(orgTreeSyncState)+'</b></div><div class="note">Đang chọn: '+(selected?'<b>'+esc(selected.name)+'</b> · '+esc(selected.title||''):'Chưa chọn ô')+' · '+orgTreeNodes.length+' ô trong sơ đồ</div></div>'+
+ '<p class="org-tree-hint">Chọn Shift Leader rồi nhấn “Thêm ô thủ công” để nhập tên Line. Sau đó chọn ô Line để thêm nhân viên và chức vụ. Ô nhập nhân viên chỉ gợi ý Tên và Mã NV; bạn tự chọn người và tự tạo các nhánh.</p><div class="org-unappointed-legend"><i></i> Ô màu vàng = vị trí chưa được bổ nhiệm</div><div class="note">Đồng bộ: <b>'+esc(orgTreeSyncState)+'</b></div><div class="note">Đang chọn: '+(selected?'<b>'+esc(selected.name)+'</b> · '+esc(selected.title||''):'Chưa chọn ô')+' · '+orgTreeNodes.length+' ô trong sơ đồ</div></div>'+
  '<div class="org-tree">'+(roots.length?'<ul class="org-root">'+roots.map(n=>orgTreeRenderNode(n)).join('')+'</ul>':'<div class="org-tree-empty">Sơ đồ đang trống. Nhấn “Thêm ô gốc” để bắt đầu.</div>')+'</div>'+
  '</div>';
 }
