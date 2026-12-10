@@ -187,6 +187,33 @@ main#app.org-chart-page{
  #app .grid{gap:6px}
  #app .card{padding:10px}
 }
+
+/* Mobile header refresh: keep desktop layout unchanged */
+@media (max-width:600px){
+ .topbar-in{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"brand account" "title title" "production production";
+  align-items:center;
+  gap:8px 10px;
+  min-height:0;
+  padding:12px 12px 14px;
+ }
+ .brand-mark{grid-area:brand;justify-self:start;white-space:nowrap;font-size:10px;padding:7px 9px}
+ .head-copy{display:contents}
+ .head-copy h1{grid-area:title;min-width:0;width:100%;text-align:center;font-size:17px;line-height:1.25;overflow-wrap:normal;margin:2px 0 0}
+ .head-copy .production-home{grid-area:production;justify-self:center;margin:0;padding:6px 18px;font-size:15px;line-height:1.25}
+ .head-copy .sub{display:none}
+ .account{grid-area:account;justify-self:end;align-self:center;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px 0;max-width:100%;font-size:11px;line-height:1.3;text-align:right;white-space:normal}
+ .account>*{padding:2px 5px}
+ .account>*+*{border-left:1px solid rgba(255,255,255,.45)}
+}
+@media (max-width:380px){
+ .topbar-in{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:7px 6px;padding:10px 8px 12px}
+ .brand-mark{font-size:9px;letter-spacing:.06em;padding:6px}
+ .account{font-size:10px}
+ .head-copy h1{font-size:16px}
+}
 </style></head><body>
 <header class="topbar"><div class="topbar-in"><div class="brand-mark">Production - ILS</div><div class="head-copy"><h1>Báo cáo nhân sự – Bộ phận sản xuất</h1><a class="production-home" href="./production.html">🏭 Sản xuất</a><div class="sub" id="sub" hidden></div></div><div class="account"><span id="me"></span><a href="#" onclick="openPasswordChange(event)">Đổi mật khẩu</a><a href="#" onclick="HRCloud.logout(event)">Đăng xuất</a></div></div></header>
 <nav id="nav"></nav><main id="app"></main><div id="modal"></div>
