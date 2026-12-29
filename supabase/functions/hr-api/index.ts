@@ -1,3 +1,4 @@
+import { canHrDelete, canHrInput, canHrView, defaultPermissions, normalizePermissions, requireHrDelete, requireHrInput, requireHrView } from "./authorization.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -20,22 +21,8 @@ const reply = (data: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(data), { status, headers: headers(origin) });
 const fail = (message: string, status = 400, origin: string | null = null) => reply({ error: message }, status, origin);
 const roleSet = new Set(["admin", "editor", "viewer", "production_editor"]);
-const permissionColumns = ["hr_view", "hr_input", "hr_full", "sx_view", "sx_input", "sx_full"] as const;
-const defaultPermissions = (role: string) => role === "admin"
-  ? { hr_view: true, hr_input: true, hr_full: true, sx_view: true, sx_input: true, sx_full: true }
-  : role === "editor"
-    ? { hr_view: true, hr_input: true, hr_full: false, sx_view: true, sx_input: true, sx_full: false }
-    : role === "production_editor"
-      ? { hr_view: true, hr_input: false, hr_full: false, sx_view: true, sx_input: true, sx_full: false }
-      : { hr_view: true, hr_input: false, hr_full: false, sx_view: true, sx_input: false, sx_full: false };
-const normalizePermissions = (value: any, role: string) => {
-  const defaults = defaultPermissions(role);
-  const source = value && typeof value === "object" ? value : {};
-  const result: Record<string, boolean> = {};
-  for (const key of permissionColumns) result[key] = typeof source[key] === "boolean" ? source[key] : defaults[key];
-  if (result.hr_full) result.hr_view = result.hr_input = true;
-  if (result.sx_full) result.sx_view = result.sx_input = true;
-  return result;
+const requireRole = (u: { role: string }, roles: string[]) => {
+  if (!roles.includes(u.role)) throw Object.assign(new Error("Bạn không có quyền thực hiện thao tác này"), { status: 403 });
 };
 const usernameEmail = (name: string) => `${name.toLowerCase()}@hr.internal`;
 const countRows = async (table: string, query: (q: any) => any = q => q) => {
@@ -48,13 +35,10 @@ async function currentUser(req: Request) {
   if (!token) throw Object.assign(new Error("Chưa đăng nhập"), { status: 401 });
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) throw Object.assign(new Error("Phiên đăng nhập hết hạn"), { status: 401 });
-  const { data: profile, error: pe } = await admin.from("hr_users").select("id,username,name,role").eq("id", data.user.id).maybeSingle();
+  const { data: profile, error: pe } = await admin.from("hr_users").select("id,username,name,role,hr_view,hr_input,hr_full").eq("id", data.user.id).maybeSingle();
   if (pe || !profile) throw Object.assign(new Error("Tài khoản chưa được cấp quyền trong hệ thống nhân sự"), { status: 403 });
-  return profile as { id: string; username: string; name: string; role: string };
+  return profile as { id: string; username: string; name: string; role: string; hr_view: boolean; hr_input: boolean; hr_full: boolean };
 }
-const requireRole = (u: { role: string }, roles: string[]) => {
-  if (!roles.includes(u.role)) throw Object.assign(new Error("Bạn không có quyền thực hiện thao tác này"), { status: 403 });
-};
 async function fetchAllLeaves(columns = "*") {
   const rows: any[] = [];
   const pageSize = 1000;
@@ -396,7 +380,7 @@ Deno.serve(async req => {
       return reply({ ok: true, warning }, 200, origin);
     }
     if (route === "/api/erp/identity-cards" && method === "GET") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrView(user);
       const { data, error } = await admin.schema("public").from("employee_identity_cards")
         .select("employee_code,identity_card,erp_updated_at,synced_at")
         .order("employee_code", { ascending: true });
@@ -505,7 +489,7 @@ Deno.serve(async req => {
       }, 200, origin);
     }
     if (method === "POST" && route === "/api/maternity") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const b = await req.json().catch(() => ({}));
       const empId = String(b.emp_id || "").trim();
       const startDate = dateValue(b.start_date);
@@ -554,7 +538,7 @@ Deno.serve(async req => {
       return reply(data, 201, origin);
     }
     if (method === "POST" && route === "/api/maternity/restore") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const b = await req.json().catch(() => ({}));
       const id = Number(b.id);
       if (!Number.isInteger(id) || id <= 0) return fail("Mã hồ sơ nghỉ sinh không hợp lệ", 400, origin);
@@ -570,6 +554,7 @@ Deno.serve(async req => {
       return reply({ ok: true, restored: data }, 200, origin);
     }
     if (method === "GET" && route === "/api/org-chart-tree") {
+      requireHrView(user);
       const { data, error } = await admin.from("org_chart_tree").select("id,nodes,updated_at,updated_by").eq("id", 1).maybeSingle();
       if (error) throw error;
       return reply({ row: data || null }, 200, origin);
@@ -618,6 +603,7 @@ Deno.serve(async req => {
       return reply({ ok: true, row: write.data }, 200, origin);
     }
     if (method === "GET" && route === "/api/org-chart") {
+      requireHrView(user);
       const { data, error } = await admin.from("org_chart_assignments")
         .select("employee_id,manager_employee_id,position_title,department,sort_order,updated_at,updated_by")
         .order("department").order("sort_order").order("employee_id");
@@ -665,6 +651,7 @@ Deno.serve(async req => {
       return reply({ ok: true, row }, 200, origin);
     }
     if (method === "GET" && route === "/api/data") {
+      requireHrView(user);
       const [a, r, leaveRows, maternityRows] = await Promise.all([
         admin.from("employees").select("*").eq("status", "active").order("id"),
         admin.from("employees").select("*").eq("status", "resigned").order("resign_date", { ascending: false }),
@@ -675,10 +662,10 @@ Deno.serve(async req => {
       const rowE = (e: any) => [e.id,e.name,e.joined,e.shift,e.type,e.vendor,e.line,e.title,e.manager,e.gender,e.work_shift||null];
       const rowR = (e: any) => [e.id,e.name,e.joined,e.shift,e.type,e.vendor,e.line,e.resign_date,e.resign_reason,1,e.title,e.manager,e.gender,e.work_shift||null];
       const rowL = (e: any) => [e.emp_id,e.name,e.line,e.shift,e.type,e.code,e.reason,e.date];
-      return reply({ me: { username: user.username, name: user.name, role: user.role }, E: (a.data||[]).map(rowE), R: (r.data||[]).map(rowR), L: leaveRows.map(rowL), M: maternityRows.data||[] }, 200, origin);
+      return reply({ me: { username: user.username, name: user.name, role: user.role, hr_view: user.hr_view === true, hr_input: user.hr_input === true, hr_full: user.hr_full === true }, E: (a.data||[]).map(rowE), R: (r.data||[]).map(rowR), L: leaveRows.map(rowL), M: maternityRows.data||[] }, 200, origin);
     }
     if (method === "POST" && route === "/api/leaves/cancel") {
-      requireRole(user, ["admin", "editor"]); const b = await req.json();
+      requireHrInput(user); const b = await req.json();
       const id=String(b.id||"").trim(), date=dateValue(b.date);
       if(!id||!date) return fail("Mã nhân viên hoặc ngày nghỉ không hợp lệ",400,origin);
       const {data,error}=await admin.from("leaves").delete().eq("emp_id",id).eq("date",date).select("emp_id").maybeSingle();
@@ -687,7 +674,7 @@ Deno.serve(async req => {
       return reply({ok:true},200,origin);
     }
     if (method === "POST" && route === "/api/leaves/update") {
-      requireRole(user, ["admin", "editor"]); const b = await req.json();
+      requireHrInput(user); const b = await req.json();
       const id=String(b.id||"").trim(), oldDate=dateValue(b.oldDate), date=dateValue(b.date);
       const code=["P","P/2","RCC","SO","TN","VS","R","TD","O","NC","T","ĐM","Stop"].find(x=>norm(x)===norm(b.code));
       if(!id||!oldDate||!date||!code) return fail("Mã nhân viên, ngày nghỉ hoặc loại nghỉ không hợp lệ",400,origin);
@@ -699,8 +686,22 @@ Deno.serve(async req => {
       if(error)throw error; if(!data)return fail("Không tìm thấy lượt nghỉ cần sửa",404,origin);
       await audit(user.username,"leave_update",`${id}: ${oldDate} → ${date} (${code})`); return reply({ok:true},200,origin);
     }
+    if (method === "POST" && route === "/api/employees/transfer") {
+      requireHrInput(user);
+      const b = await req.json().catch(() => ({}));
+      const id = String(b.id || "").trim(), date = dateValue(b.date), department = String(b.department || "").trim().slice(0, 120);
+      if (!id || !date || !department) return fail("Nhân viên, ngày chuyển và bộ phận mới là bắt buộc", 400, origin);
+      const { data, error } = await admin.from("employees")
+        .update({ status: "transferred", transfer_date: date, transfer_department: department })
+        .eq("id", id).eq("status", "active")
+        .select("id,name,transfer_date,transfer_department").maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("Không tìm thấy nhân viên đang làm; dữ liệu có thể đã được cập nhật trên máy khác", 409, origin);
+      await audit(user.username, "employee_transfer", `${data.id} - ${data.name}: chuyển bộ phận ngày ${date} sang ${department}`);
+      return reply({ ok: true, employee: data }, 200, origin);
+    }
     if (method === "POST" && route === "/api/resignations/update") {
-      requireRole(user, ["admin", "editor"]); const b = await req.json();
+      requireHrInput(user); const b = await req.json();
       const id=String(b.id||"").trim(), date=dateValue(b.date), reason=String(b.reason||"").trim();
       if(!id||!date) return fail("Mã nhân viên hoặc ngày nghỉ không hợp lệ",400,origin);
       const {data,error}=await admin.from("employees").update({resign_date:date,resign_reason:reason}).eq("id",id).eq("status","resigned").select("id").maybeSingle();
@@ -708,7 +709,7 @@ Deno.serve(async req => {
       await audit(user.username,"resignation_update",`${id}: ngày nghỉ ${date}`); return reply({ok:true},200,origin);
     }
     if (method === "POST" && route === "/api/employees/bulk-field") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const b = await req.json();
       const field = String(b.field || "").trim();
       if (field === "work_shift_swap") {
@@ -744,7 +745,7 @@ Deno.serve(async req => {
       return reply({ ok: true, field, updated, oldValue, newValue, warning }, 200, origin);
     }
     if (method === "POST" && route === "/api/employees/bulk-line") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const b = await req.json();
       const oldLine = String(b.oldLine || "").trim(), newLine = String(b.newLine || "").trim();
       if (!oldLine || !newLine) return fail("Chọn Line cũ và nhập Line mới", 400, origin);
@@ -762,7 +763,7 @@ Deno.serve(async req => {
       return reply({ ok: true, updated, oldLine, newLine, warning }, 200, origin);
     }
     if (method === "POST" && route === "/api/employees/update") {
-      requireRole(user, ["admin", "editor"]); const b = await req.json();
+      requireHrInput(user); const b = await req.json();
       const id = String(b.id || "").trim(), name = String(b.name || "").trim(), joinedRaw = String(b.joined || "").trim();
       const joined = joinedRaw ? dateValue(joinedRaw) : null;
       const shift = ["A", "C", "HC"].find(x => norm(x) === norm(b.shift));
@@ -779,12 +780,12 @@ Deno.serve(async req => {
       if (error) throw error; return reply(data,200,origin);
     }
     if (method === "POST" && route === "/api/delta") {
-      requireRole(user, ["admin", "editor"]); const body = await req.json();
+      requireHrInput(user); const body = await req.json();
       const { data, error } = await admin.rpc("hr_apply_delta", { p_body: body, p_username: user.username });
       if (error) throw error; return reply(data, 200, origin);
     }
     if (method === "POST" && route === "/api/checkins/live") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrView(user);
       const body = await req.json().catch(() => ({}));
       const requestedDate = dateValue(body.date);
       if (!requestedDate) return fail("Chọn ngày chấm công hợp lệ (YYYY-MM-DD)", 400, origin);
@@ -799,7 +800,7 @@ Deno.serve(async req => {
       return reply(report, 200, origin);
     }
     if (route === "/api/one-day-workers" && method === "GET") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrView(user);
       const { data, error } = await admin.from("one_day_workers")
         .select("id,work_date,group_shift,work_shift,labor_type,vendor,quantity,created_by,updated_by,created_at,updated_at")
         .order("work_date", { ascending: false }).order("id", { ascending: false }).limit(5000);
@@ -807,7 +808,7 @@ Deno.serve(async req => {
       return reply({ rows: data || [] }, 200, origin);
     }
     if (route === "/api/one-day-workers" && method === "POST") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const body = await req.json().catch(() => ({}));
       const id = body.id == null || body.id === "" ? null : Number(body.id);
       const workDate = dateValue(body.date);
@@ -842,7 +843,7 @@ Deno.serve(async req => {
     }
     const oneDayDelete = route.match(/^\/api\/one-day-workers\/([0-9]+)$/);
     if (oneDayDelete && method === "DELETE") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrInput(user);
       const id = Number(oneDayDelete[1]);
       if (!Number.isSafeInteger(id) || id < 1) return fail("Mã dòng không hợp lệ", 400, origin);
       const { data, error } = await admin.from("one_day_workers").delete().eq("id", id)
@@ -853,7 +854,7 @@ Deno.serve(async req => {
       return reply({ ok: true }, 200, origin);
     }
     if (method === "POST" && route === "/api/checkins/paired") {
-      requireRole(user, ["admin", "editor"]);
+      requireHrView(user);
       const body = await req.json().catch(() => ({}));
       const start = dateValue(body.start);
       const end = dateValue(body.end);
@@ -936,7 +937,7 @@ Deno.serve(async req => {
       return reply({ start, end, fileBase64, reported_total: Number.isFinite(reportedTotal) && reportedTotal >= 0 ? reportedTotal : null, fetched_at: new Date().toISOString() }, 200, origin);
     }
     if (method === "DELETE" && route.startsWith("/api/employees/")) {
-      requireRole(user, ["admin"]);
+      requireHrDelete(user);
       const id = decodeURIComponent(route.slice("/api/employees/".length)).trim();
       if (!id || id.includes("/")) return fail("Mã nhân viên không hợp lệ", 400, origin);
       const { data, error } = await admin.rpc("hr_delete_employee", { p_id: id, p_username: user.username });
@@ -944,7 +945,7 @@ Deno.serve(async req => {
       return reply(data, 200, origin);
     }
     if (method === "DELETE" && route === "/api/employees") {
-      requireRole(user, ["admin"]);
+      requireHrDelete(user);
       const b = await req.json();
       if (String(b.confirmation || "").trim() !== "XÓA TOÀN BỘ NHÂN VIÊN") return fail('Gõ đúng “XÓA TOÀN BỘ NHÂN VIÊN” để xác nhận', 400, origin);
       const { data, error } = await admin.rpc("hr_delete_all_employees", { p_username: user.username, p_confirmation: String(b.confirmation) });
@@ -1068,12 +1069,12 @@ Deno.serve(async req => {
       await audit(user.username,"user_delete",username); return reply({ok:true},200,origin);
     }
     if (route === "/api/import/preview" && method === "POST") {
-      requireRole(user,["admin","editor"]); const result=await validateImport(await req.json());
+      requireHrInput(user); const result=await validateImport(await req.json());
       const slim:any={}; for(const k of ["adds","res","leaves"]) slim[k]={total:result[k].total,ok:result[k].rows.length,errors:result[k].errors,warnings:result[k].warnings,skipped:result[k].skipped};
       return reply(slim,200,origin);
     }
     if (route === "/api/import/commit" && method === "POST") {
-      requireRole(user,["admin","editor"]); const b=await req.json(), v=await validateImport(b), n=v.adds.rows.length+v.res.rows.length+v.leaves.rows.length;
+      requireHrInput(user); const b=await req.json(), v=await validateImport(b), n=v.adds.rows.length+v.res.rows.length+v.leaves.rows.length;
       if (!n) return fail("Không có dòng hợp lệ nào để nhập. Chưa có gì được ghi.",400,origin);
       const summary={ok:{adds:v.adds.rows.length,res:v.res.rows.length,leaves:v.leaves.rows.length},errors:["adds","res","leaves"].reduce((s,k)=>s+v[k].errors.length,0),warnings:["adds","res","leaves"].reduce((s,k)=>s+v[k].warnings.length,0),errorSamples:["adds","res","leaves"].flatMap(k=>v[k].errors.map((e:any)=>({sheet:k,...e}))).slice(0,30)};
       const {data,error}=await admin.rpc("hr_commit_import",{p_adds:v.adds.rows,p_res:v.res.rows,p_leaves:v.leaves.rows,p_username:user.username,p_file:String(b.file||""),p_summary:summary});
