@@ -1,4 +1,4 @@
-import { canHrInput, canHrView, defaultPermissions, normalizePermissions, requireHrInput, requireHrView } from "./authorization.ts";
+import { canHrDelete, canHrInput, canHrView, defaultPermissions, normalizePermissions, requireHrDelete, requireHrInput, requireHrView } from "./authorization.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -937,7 +937,7 @@ Deno.serve(async req => {
       return reply({ start, end, fileBase64, reported_total: Number.isFinite(reportedTotal) && reportedTotal >= 0 ? reportedTotal : null, fetched_at: new Date().toISOString() }, 200, origin);
     }
     if (method === "DELETE" && route.startsWith("/api/employees/")) {
-      requireRole(user, ["admin"]);
+      requireHrDelete(user);
       const id = decodeURIComponent(route.slice("/api/employees/".length)).trim();
       if (!id || id.includes("/")) return fail("Mã nhân viên không hợp lệ", 400, origin);
       const { data, error } = await admin.rpc("hr_delete_employee", { p_id: id, p_username: user.username });
@@ -945,7 +945,7 @@ Deno.serve(async req => {
       return reply(data, 200, origin);
     }
     if (method === "DELETE" && route === "/api/employees") {
-      requireRole(user, ["admin"]);
+      requireHrDelete(user);
       const b = await req.json();
       if (String(b.confirmation || "").trim() !== "XÓA TOÀN BỘ NHÂN VIÊN") return fail('Gõ đúng “XÓA TOÀN BỘ NHÂN VIÊN” để xác nhận', 400, origin);
       const { data, error } = await admin.rpc("hr_delete_all_employees", { p_username: user.username, p_confirmation: String(b.confirmation) });
